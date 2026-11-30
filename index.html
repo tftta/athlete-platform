@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>運動檢測平台</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root{--bg:#f6f7f9;--card:#fff;--ink:#1d2433;--mute:#6b7385;--line:#e3e6ec;--pri:#2563eb;--pri2:#e8efff;--ok:#15803d;--warn:#c2410c;--r:10px}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:15px}
+  header{background:#fff;border-bottom:1px solid var(--line);padding:12px 20px;display:flex;align-items:center;gap:16px;position:sticky;top:0;z-index:5}
+  header h1{font-size:18px;margin:0}
+  header .sp{flex:1}
+  header .who{color:var(--mute);font-size:13px}
+  nav{display:flex;gap:4px}
+  nav button{border:0;background:none;padding:8px 14px;border-radius:8px;cursor:pointer;font:inherit;color:var(--mute)}
+  nav button.on{background:var(--pri2);color:var(--pri);font-weight:600}
+  main{max-width:1200px;margin:0 auto;padding:20px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:18px;margin-bottom:16px}
+  .card h2{font-size:16px;margin:0 0 12px}
+  .card h3{font-size:14px;margin:16px 0 8px;color:var(--mute)}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+  label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--mute)}
+  input,select,textarea{font:inherit;padding:7px 9px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--ink)}
+  textarea{width:100%;min-height:70px}
+  button.b{font:inherit;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:#fff;cursor:pointer}
+  button.p{background:var(--pri);border-color:var(--pri);color:#fff}
+  button.ok{background:var(--ok);border-color:var(--ok);color:#fff}
+  button.sm{padding:4px 9px;font-size:13px}
+  button:disabled{opacity:.5;cursor:default}
+  table{border-collapse:collapse;width:100%}
+  th,td{border-bottom:1px solid var(--line);padding:7px 8px;text-align:left;font-size:14px}
+  th{color:var(--mute);font-weight:600;font-size:12px;background:#fafbfc}
+  .grid input{width:84px;padding:5px 6px;text-align:right}
+  .grid input.g{width:52px;text-align:center}
+  .grid td{padding:4px 6px}
+  .tag{display:inline-block;padding:2px 8px;border-radius:99px;font-size:12px;background:#eef0f4;color:var(--mute)}
+  .tag.pub{background:#dcfce7;color:var(--ok)}
+  .tag.draft{background:#ffedd5;color:var(--warn)}
+  .mute{color:var(--mute);font-size:13px}
+  .split{display:grid;grid-template-columns:280px 1fr;gap:16px}
+  .list button{display:block;width:100%;text-align:left;border:1px solid transparent;background:none;padding:9px 10px;border-radius:8px;cursor:pointer;font:inherit}
+  .list button.on{background:var(--pri2);border-color:#c7d7fe}
+  .code{font-family:ui-monospace,Consolas,monospace;font-size:16px;letter-spacing:2px;font-weight:700}
+  #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1d2433;color:#fff;padding:10px 18px;border-radius:8px;display:none;z-index:9}
+  .center{max-width:440px;margin:80px auto;text-align:center}
+  .gbtn{display:inline-flex;align-items:center;gap:10px;padding:10px 20px;border:1px solid var(--line);border-radius:8px;background:#fff;font:inherit;cursor:pointer;font-size:15px}
+  @media(max-width:800px){.split{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <h1>運動檢測平台</h1>
+  <nav id="nav"></nav>
+  <span class="sp"></span>
+  <span class="who" id="who"></span>
+  <button class="b sm" id="logout" style="display:none">登出</button>
+</header>
+<main id="app"><div class="center mute">載入中…</div></main>
+<div id="toast"></div>
+
+<script>
+// ====== 設定 ======
+const SUPABASE_URL = 'https://amttkndcapyqmtzwfzne.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_zr8Yn12hgqiEz-VA80zmag_M14VbqNN';
+const CONSENT_VERSION = 'v1';
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+// ====== 小工具 ======
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function toast(msg, ms = 2500){ const t = $('#toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(t._h); t._h = setTimeout(() => t.style.display = 'none', ms); }
+async function q(p){ const { data, error } = await p; if (error){ toast('錯誤：' + error.message, 5000); throw error; } return data; }
+const GRADE_NAMES = ['', '小一','小二','小三','小四','小五','小六','國一','國二','國三','高一','高二','高三'];
+const SEX = { M: '男', F: '女' };
+// 台灣學制：9/1 前滿 6 歲入小一。依檢測日期推算年級
+function gradeAt(birth, testDate){
+  if (!birth || !testDate) return null;
+  const b = new Date(birth), d = new Date(testDate);
+  const sy = d.getMonth() >= 7 ? d.getFullYear() : d.getFullYear() - 1;           // 8 月起算新學年
+  const cohort = (b.getMonth() > 8 || (b.getMonth() === 8 && b.getDate() >= 2)) ? b.getFullYear() + 1 : b.getFullYear();
+  const g = sy - cohort - 5;
+  return g >= 1 && g <= 12 ? g : null;
+}
+
+// ====== 狀態 ======
+const S = { user: null, profile: null, tab: 'orgs', orgs: [], squads: [], athletes: [], items: [], batteries: [], bitems: [], sessions: [], selOrg: null, selSession: null };
+
+// ====== 登入 ======
+async function boot(){
+  const { data: { session } } = await sb.auth.getSession();
+  S.user = session?.user || null;
+  if (!S.user) return renderLogin();
+  $('#who').textContent = S.user.email;
+  $('#logout').style.display = '';
+  S.profile = (await q(sb.from('profiles').select('*').eq('id', S.user.id).maybeSingle())) || {};
+  if (S.profile.is_tester){ await loadAll(); renderNav(); render(); }
+  else renderMember();
+}
+function renderLogin(){
+  $('#nav').innerHTML = '';
+  $('#app').innerHTML = `<div class="center card">
+    <h2 style="font-size:20px">運動檢測平台</h2>
+    <p class="mute">檢測端、教練、家長請使用 Google 帳號登入</p>
+    <button class="gbtn" id="glogin"><svg width="18" height="18" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.9 6.1C12.5 13.6 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.6 5.9c4.4-4.1 7-10.1 7-17.6z"/><path fill="#FBBC05" d="M10.6 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.2 0-11.5-4.2-13.4-9.9l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg>使用 Google 登入</button>
+  </div>`;
+  $('#glogin').onclick = () => sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } });
+}
+$('#logout').onclick = async () => { await sb.auth.signOut(); location.reload(); };
+
+// ====== 教練 / 家長（第一版：只有兌換邀請碼） ======
+async function renderMember(){
+  $('#nav').innerHTML = '';
+  const kids = await q(sb.from('athletes').select('id,name'));
+  $('#app').innerHTML = `<div class="center card" style="text-align:left">
+    <h2>歡迎，${esc(S.profile.display_name || S.user.email)}</h2>
+    ${kids.length ? `<p>已綁定：${kids.map(k => esc(k.name)).join('、')}</p><p class="mute">報告頁面製作中，完成後會顯示在這裡。</p>` : `<p class="mute">尚未綁定任何選手。請輸入檢測端提供的邀請碼。</p>`}
+    <h3>輸入邀請碼</h3>
+    <div class="row"><input id="code" placeholder="8 碼邀請碼" style="text-transform:uppercase;flex:1"></div>
+    <label style="flex-direction:row;align-items:flex-start;gap:8px;margin-top:12px;color:var(--ink);font-size:13px">
+      <input type="checkbox" id="consent" style="margin-top:3px">
+      <span>（家長請勾選）我是選手的法定代理人，同意檢測單位蒐集、處理與利用孩子的身體組成及體能檢測資料，僅用於訓練與運動表現分析，並僅提供給負責教練與本人／家長查看。</span>
+    </label>
+    <div style="margin-top:12px"><button class="b p" id="redeem">確認綁定</button></div>
+  </div>`;
+  $('#redeem').onclick = async () => {
+    const code = $('#code').value.trim().toUpperCase();
+    if (!code) return toast('請輸入邀請碼');
+    const kind = await q(sb.rpc('redeem_invite', { p_code: code, p_consent: $('#consent').checked, p_consent_version: CONSENT_VERSION }));
+    toast(kind === 'coach' ? '已綁定為教練' : '綁定成功');
+    setTimeout(() => location.reload(), 800);
+  };
+}
+
+// ====== 檢測端：載入 ======
+async function loadAll(){
+  const [orgs, squads, athletes, items, batteries, bitems, sessions] = await Promise.all([
+    q(sb.from('organizations').select('*').order('name')),
+    q(sb.from('squads').select('*').order('name')),
+    q(sb.from('athletes').select('*').order('name')),
+    q(sb.from('test_items').select('*').order('category').order('code')),
+    q(sb.from('test_batteries').select('*').order('name')),
+    q(sb.from('battery_items').select('*').order('sort_order')),
+    q(sb.from('test_sessions').select('*').order('test_date', { ascending: false })),
+  ]);
+  Object.assign(S, { orgs, squads, athletes, items, batteries, bitems, sessions });
+  if (!S.selOrg && orgs.length) S.selOrg = orgs[0].id;
+}
+const TABS = { orgs: '單位與選手', sessions: '檢測場次', invites: '邀請碼', items: '檢測項目' };
+function renderNav(){
+  $('#nav').innerHTML = Object.entries(TABS).map(([k, v]) => `<button data-t="${k}" class="${S.tab === k ? 'on' : ''}">${v}</button>`).join('');
+  $('#nav').querySelectorAll('button').forEach(b => b.onclick = () => { S.tab = b.dataset.t; renderNav(); render(); });
+}
+function render(){ ({ orgs: renderOrgs, sessions: renderSessions, invites: renderInvites, items: renderItems })[S.tab](); }
+const orgName = id => S.orgs.find(o => o.id === id)?.name || '';
+const squadName = id => S.squads.find(s => s.id === id)?.name || '';
+
+// ====== 分頁：單位與選手 ======
+function renderOrgs(){
+  const org = S.orgs.find(o => o.id === S.selOrg);
+  const squads = S.squads.filter(s => s.org_id === S.selOrg);
+  const aths = S.athletes.filter(a => a.org_id === S.selOrg);
+  $('#app').innerHTML = `<div class="split">
+    <div class="card">
+      <h2>單位</h2>
+      <div class="list">${S.orgs.map(o => `<button data-o="${o.id}" class="${o.id === S.selOrg ? 'on' : ''}">${esc(o.name)} <span class="mute">${esc(o.sport || '')}</span></button>`).join('') || '<p class="mute">還沒有單位</p>'}</div>
+      <h3>新增單位</h3>
+      <input id="oName" placeholder="名稱（例：劍家擊劍館）" style="width:100%;margin-bottom:6px">
+      <div class="row">
+        <select id="oKind"><option value="club">俱樂部</option><option value="school">學校</option><option value="team">隊伍</option><option value="individual">個人</option></select>
+        <input id="oSport" placeholder="專項" style="width:90px">
+        <button class="b p" id="addOrg">新增</button>
+      </div>
+    </div>
+    <div>${org ? `
+      <div class="card">
+        <h2>${esc(org.name)} · 組別</h2>
+        <div class="row">${squads.map(s => `<span class="tag">${esc(s.name)}</span>`).join(' ') || '<span class="mute">尚無組別（可不分組）</span>'}</div>
+        <div class="row" style="margin-top:10px"><input id="sqName" placeholder="新組別名稱"><button class="b" id="addSq">新增組別</button></div>
+      </div>
+      <div class="card">
+        <h2>選手（${aths.length} 人）</h2>
+        <table><thead><tr><th>姓名</th><th>性別</th><th>生日</th><th>慣用手</th><th>組別</th><th>目前年級</th><th></th></tr></thead><tbody>
+        ${aths.map(a => `<tr><td>${esc(a.name)}</td><td>${SEX[a.sex] || ''}</td><td>${a.birth_date || ''}</td><td>${{ R: '右', L: '左' }[a.dominant_hand] || ''}</td>
+          <td><select data-sq="${a.id}"><option value="">—</option>${squads.map(s => `<option value="${s.id}" ${s.id === a.squad_id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></td>
+          <td>${GRADE_NAMES[gradeAt(a.birth_date, new Date())] || ''}</td>
+          <td><button class="b sm" data-del="${a.id}">刪除</button></td></tr>`).join('')}
+        </tbody></table>
+        <h3>批次新增選手（一行一位：姓名, 性別(男/女), 生日(2015-03-08), 慣用手(右/左)）</h3>
+        <textarea id="bulk" placeholder="王小明, 男, 2014-05-12, 右&#10;陳小華, 女, 2015-11-03, 左"></textarea>
+        <div class="row" style="margin-top:8px">
+          <select id="bulkSq"><option value="">不分組</option>${squads.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select>
+          <button class="b p" id="addAth">新增選手</button>
+          <span class="mute">也可以直接從 Excel 複製四欄貼上</span>
+        </div>
+      </div>` : '<div class="card mute">先在左邊新增一個單位</div>'}
+    </div></div>`;
+  document.querySelectorAll('[data-o]').forEach(b => b.onclick = () => { S.selOrg = b.dataset.o; renderOrgs(); });
+  $('#addOrg').onclick = async () => {
+    const name = $('#oName').value.trim(); if (!name) return toast('請輸入名稱');
+    const r = await q(sb.from('organizations').insert({ name, kind: $('#oKind').value, sport: $('#oSport').value.trim() || null }).select().single());
+    S.selOrg = r.id; await loadAll(); renderOrgs(); toast('已新增單位');
+  };
+  if (!org) return;
+  $('#addSq').onclick = async () => {
+    const name = $('#sqName').value.trim(); if (!name) return;
+    await q(sb.from('squads').insert({ org_id: org.id, name })); await loadAll(); renderOrgs();
+  };
+  document.querySelectorAll('[data-sq]').forEach(s => s.onchange = async () => {
+    await q(sb.from('athletes').update({ squad_id: s.value || null }).eq('id', s.dataset.sq)); await loadAll(); toast('已更新組別');
+  });
+  document.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
+    if (!confirm('確定刪除這位選手？他的所有檢測結果也會一併刪除。')) return;
+    await q(sb.from('athletes').delete().eq('id', b.dataset.del)); await loadAll(); renderOrgs();
+  });
+  $('#addAth').onclick = async () => {
+    const rows = $('#bulk').value.split('\n').map(l => l.split(/[,\t，]/).map(x => x.trim())).filter(r => r[0]);
+    if (!rows.length) return toast('請輸入選手資料');
+    const bad = [];
+    const recs = rows.map((r, i) => {
+      const sex = { 男: 'M', 女: 'F', M: 'M', F: 'F' }[r[1]] || null;
+      const bd = (r[2] || '').replace(/[./]/g, '-');
+      if (bd && !/^\d{4}-\d{1,2}-\d{1,2}$/.test(bd)) bad.push(`第 ${i + 1} 行生日格式`);
+      return { org_id: org.id, squad_id: $('#bulkSq').value || null, name: r[0], sex, birth_date: bd || null,
+               dominant_hand: { 右: 'R', 左: 'L', R: 'R', L: 'L' }[r[3]] || null, sport: org.sport };
+    });
+    if (bad.length) return toast('請修正：' + bad.join('、'), 4000);
+    await q(sb.from('athletes').insert(recs)); await loadAll(); renderOrgs(); toast(`已新增 ${recs.length} 位選手`);
+  };
+}
+
+// ====== 分頁：檢測場次 ======
+function renderSessions(){
+  const sess = S.sessions.find(s => s.id === S.selSession);
+  $('#app').innerHTML = `<div class="split">
+    <div class="card">
+      <h2>檢測場次</h2>
+      <div class="list">${S.sessions.map(s => `<button data-s="${s.id}" class="${s.id === S.selSession ? 'on' : ''}">
+        ${esc(s.title)} <span class="tag ${s.status === 'published' ? 'pub' : 'draft'}">${s.status === 'published' ? '已發布' : '草稿'}</span><br>
+        <span class="mute">${esc(orgName(s.org_id))} · ${s.test_date}</span></button>`).join('') || '<p class="mute">還沒有場次</p>'}</div>
+      <h3>新增場次</h3>
+      <select id="nsOrg" style="width:100%;margin-bottom:6px">${S.orgs.map(o => `<option value="${o.id}">${esc(o.name)}</option>`).join('')}</select>
+      <input id="nsTitle" placeholder="名稱（例：2026 冬季檢測）" style="width:100%;margin-bottom:6px">
+      <div class="row"><input type="date" id="nsDate" value="${new Date().toISOString().slice(0, 10)}">
+        <select id="nsBat">${S.batteries.map(b => `<option value="${b.id}">${esc(b.name)}</option>`).join('')}</select></div>
+      <button class="b p" id="addSess" style="margin-top:8px;width:100%">建立場次</button>
+    </div>
+    <div id="sessPane">${sess ? '' : '<div class="card mute">選擇或建立一個檢測場次</div>'}</div></div>`;
+  document.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { S.selSession = b.dataset.s; renderSessions(); });
+  $('#addSess').onclick = async () => {
+    const title = $('#nsTitle').value.trim(); if (!title || !$('#nsOrg').value) return toast('請選單位並輸入名稱');
+    const r = await q(sb.from('test_sessions').insert({ org_id: $('#nsOrg').value, title, test_date: $('#nsDate').value, battery_id: $('#nsBat').value || null }).select().single());
+    S.selSession = r.id; await loadAll(); renderSessions();
+  };
+  if (sess) renderSessionDetail(sess);
+}
+
+async function renderSessionDetail(sess){
+  const [parts, results] = await Promise.all([
+    q(sb.from('session_participants').select('*').eq('session_id', sess.id)),
+    q(sb.from('results').select('*').eq('session_id', sess.id)),
+  ]);
+  const orgAths = S.athletes.filter(a => a.org_id === sess.org_id);
+  const partIds = new Set(parts.map(p => p.athlete_id));
+  let itemCodes = S.bitems.filter(b => b.battery_id === sess.battery_id).map(b => b.item_code);
+  // 這個場次已有結果但不在套組裡的項目，也一併顯示
+  results.forEach(r => { if (!itemCodes.includes(r.item_code)) itemCodes.push(r.item_code); });
+  if (S._extraItems?.[sess.id]) S._extraItems[sess.id].forEach(c => { if (!itemCodes.includes(c)) itemCodes.push(c); });
+  const items = itemCodes.map(c => S.items.find(i => i.code === c)).filter(Boolean);
+  const val = (a, c) => results.find(r => r.athlete_id === a && r.item_code === c)?.value ?? '';
+  const rowsAth = parts.map(p => ({ ...p, a: S.athletes.find(a => a.id === p.athlete_id) })).filter(p => p.a).sort((x, y) => (x.grade || 0) - (y.grade || 0) || x.a.name.localeCompare(y.a.name, 'zh-Hant'));
+  const pub = sess.status === 'published';
+
+  $('#sessPane').innerHTML = `
+  <div class="card">
+    <div class="row" style="justify-content:space-between;align-items:center">
+      <h2 style="margin:0">${esc(sess.title)} <span class="tag ${pub ? 'pub' : 'draft'}">${pub ? '已發布' : '草稿'}</span></h2>
+      <div class="row">
+        <button class="b ${pub ? '' : 'ok'}" id="pubBtn">${pub ? '取消發布' : '發布給教練／家長'}</button>
+        <button class="b sm" id="delSess">刪除場次</button>
+      </div>
+    </div>
+    <p class="mute">${esc(orgName(sess.org_id))} · ${sess.test_date} ${pub ? `· 發布於 ${new Date(sess.published_at).toLocaleString('zh-TW')}` : '· 草稿只有你看得到'}</p>
+  </div>
+
+  <div class="card">
+    <h2>參加選手（${parts.length} 人）</h2>
+    <div class="row">${orgAths.filter(a => !partIds.has(a.id)).length
+      ? `<button class="b" id="addAllP">加入全部未加入選手（${orgAths.filter(a => !partIds.has(a.id)).length}）</button>` : '<span class="mute">這個單位的選手都已加入</span>'}
+      <span class="mute">年級會依生日與檢測日期自動帶入，可以手動修改</span></div>
+  </div>
+
+  <div class="card">
+    <div class="row" style="justify-content:space-between;align-items:center">
+      <h2 style="margin:0">數據輸入</h2>
+      <div class="row">
+        <select id="addItem"><option value="">＋ 加入其他項目</option>${S.items.filter(i => !itemCodes.includes(i.code) && i.active).map(i => `<option value="${i.code}">${esc(i.name)}</option>`).join('')}</select>
+        <button class="b p" id="saveGrid">儲存數據</button>
+      </div>
+    </div>
+    <p class="mute">可以從 Excel 複製一整塊數字，點第一格後按 Ctrl+V，會自動往右、往下填入。留空代表沒測。</p>
+    <div style="overflow-x:auto"><table class="grid"><thead><tr><th>姓名</th><th>年級</th>${items.map(i => `<th>${esc(i.name)}<br><span class="mute">${esc(i.unit || '')}</span></th>`).join('')}<th>個人分析</th><th></th></tr></thead>
+    <tbody>${rowsAth.map((p, ri) => `<tr data-a="${p.athlete_id}">
+      <td>${esc(p.a.name)} <span class="mute">${SEX[p.a.sex] || ''}</span></td>
+      <td><select class="g" data-grade>${GRADE_NAMES.map((n, i) => `<option value="${i || ''}" ${i === p.grade ? 'selected' : ''}>${n || '—'}</option>`).join('')}</select></td>
+      ${items.map((it, ci) => `<td><input data-c="${it.code}" data-r="${ri}" data-ci="${ci}" inputmode="decimal" value="${val(p.athlete_id, it.code)}"></td>`).join('')}
+      <td><input data-cmt style="width:180px;text-align:left" value="${esc(p.comment || '')}" placeholder="給這位選手的評語"></td>
+      <td><button class="b sm" data-rm="${p.athlete_id}">移除</button></td></tr>`).join('')}</tbody></table></div>
+  </div>
+
+  <div class="card">
+    <h2>團體分析（教練會看到）</h2>
+    <label>優勢<textarea id="sStr">${esc(sess.strengths || '')}</textarea></label>
+    <label style="margin-top:8px">劣勢<textarea id="sWeak">${esc(sess.weaknesses || '')}</textarea></label>
+    <label style="margin-top:8px">可加強方向<textarea id="sRec">${esc(sess.recommendations || '')}</textarea></label>
+    <button class="b p" id="saveAna" style="margin-top:10px">儲存分析</button>
+  </div>`;
+
+  const refresh = () => renderSessionDetail(S.sessions.find(s => s.id === sess.id));
+
+  $('#pubBtn').onclick = async () => {
+    if (!pub && !confirm('發布後，負責的教練和已綁定的家長就看得到這次的數據與分析。確定發布？')) return;
+    await q(sb.from('test_sessions').update({ status: pub ? 'draft' : 'published', published_at: pub ? null : new Date().toISOString() }).eq('id', sess.id));
+    await loadAll(); renderSessions(); toast(pub ? '已改回草稿' : '已發布');
+  };
+  $('#delSess').onclick = async () => {
+    if (!confirm('確定刪除整個場次？所有數據會一起刪除，無法復原。')) return;
+    await q(sb.from('test_sessions').delete().eq('id', sess.id)); S.selSession = null; await loadAll(); renderSessions();
+  };
+  const addP = $('#addAllP');
+  if (addP) addP.onclick = async () => {
+    const recs = orgAths.filter(a => !partIds.has(a.id)).map(a => ({ session_id: sess.id, athlete_id: a.id, grade: gradeAt(a.birth_date, sess.test_date) }));
+    await q(sb.from('session_participants').insert(recs)); refresh();
+  };
+  document.querySelectorAll('[data-rm]').forEach(b => b.onclick = async () => {
+    if (!confirm('從這個場次移除這位選手？他在本場次的數據會一起刪除。')) return;
+    await q(sb.from('session_participants').delete().eq('session_id', sess.id).eq('athlete_id', b.dataset.rm)); refresh();
+  });
+  $('#addItem').onchange = e => {
+    if (!e.target.value) return;
+    S._extraItems = S._extraItems || {}; (S._extraItems[sess.id] = S._extraItems[sess.id] || []).push(e.target.value); refresh();
+  };
+
+  // 從 Excel 貼上一整塊
+  document.querySelectorAll('.grid input[data-c]').forEach(inp => inp.addEventListener('paste', e => {
+    const txt = (e.clipboardData || window.clipboardData).getData('text');
+    if (!/[\t\n]/.test(txt.trim())) return;
+    e.preventDefault();
+    const r0 = +inp.dataset.r, c0 = +inp.dataset.ci;
+    txt.replace(/\r/g, '').replace(/\n$/, '').split('\n').forEach((line, dr) => line.split('\t').forEach((v, dc) => {
+      const t = document.querySelector(`.grid input[data-r="${r0 + dr}"][data-ci="${c0 + dc}"]`);
+      if (t) t.value = v.trim();
+    }));
+    toast('已貼上，記得按「儲存數據」');
+  }));
+
+  $('#saveGrid').onclick = async () => {
+    const upserts = [], deletes = [], parts2 = [], bad = [];
+    document.querySelectorAll('.grid tbody tr').forEach(tr => {
+      const a = tr.dataset.a;
+      parts2.push({ session_id: sess.id, athlete_id: a, grade: +tr.querySelector('[data-grade]').value || null, comment: tr.querySelector('[data-cmt]').value.trim() || null });
+      tr.querySelectorAll('input[data-c]').forEach(inp => {
+        const v = inp.value.trim().replace(/,/g, '');
+        if (v === '') { if (val(a, inp.dataset.c) !== '') deletes.push({ a, c: inp.dataset.c }); return; }
+        if (isNaN(+v)) { bad.push(v); inp.style.borderColor = 'red'; return; }
+        upserts.push({ session_id: sess.id, athlete_id: a, item_code: inp.dataset.c, value: +v });
+      });
+    });
+    if (bad.length) return toast('有非數字的格子（紅框），請修正');
+    $('#saveGrid').disabled = true;
+    try {
+      await q(sb.from('session_participants').upsert(parts2));
+      if (upserts.length) await q(sb.from('results').upsert(upserts));
+      for (const d of deletes) await q(sb.from('results').delete().eq('session_id', sess.id).eq('athlete_id', d.a).eq('item_code', d.c));
+      toast(`已儲存 ${upserts.length} 筆數據`); refresh();
+    } finally { $('#saveGrid').disabled = false; }
+  };
+  $('#saveAna').onclick = async () => {
+    await q(sb.from('test_sessions').update({ strengths: $('#sStr').value.trim() || null, weaknesses: $('#sWeak').value.trim() || null, recommendations: $('#sRec').value.trim() || null }).eq('id', sess.id));
+    await loadAll(); toast('已儲存分析');
+  };
+}
+
+// ====== 分頁：邀請碼 ======
+async function renderInvites(){
+  const [codes, assigns, access, profiles] = await Promise.all([
+    q(sb.from('invite_codes').select('*').order('created_at', { ascending: false })),
+    q(sb.from('coach_assignments').select('*')),
+    q(sb.from('athlete_access').select('*')),
+    q(sb.from('profiles').select('id,email,display_name')),
+  ]);
+  const who = id => { const p = profiles.find(x => x.id === id); return p ? esc(p.display_name || p.email) + ` <span class="mute">${esc(p.email)}</span>` : id; };
+  const athName = id => S.athletes.find(a => a.id === id)?.name || '';
+  const kindName = { coach: '教練', guardian: '家長', self: '選手本人' };
+  $('#app').innerHTML = `
+  <div class="card">
+    <h2>產生邀請碼</h2>
+    <p class="mute">把邀請碼傳給對方 → 對方用 Google 登入 → 輸入邀請碼就會自動綁定。邀請碼 30 天內有效、預設只能用一次。</p>
+    <div class="row">
+      <label>類型<select id="ik"><option value="coach">教練</option><option value="guardian">家長</option><option value="self">選手本人</option></select></label>
+      <label id="iOrgL">單位<select id="iOrg">${S.orgs.map(o => `<option value="${o.id}">${esc(o.name)}</option>`).join('')}</select></label>
+      <label id="iSqL">負責組別<select id="iSq"></select></label>
+      <label id="iAthL" style="display:none">選手<select id="iAth"></select></label>
+      <button class="b p" id="mkCode">產生</button>
+    </div>
+    <div id="newCode" style="margin-top:12px"></div>
+  </div>
+  <div class="card">
+    <h2>邀請碼紀錄</h2>
+    <table><thead><tr><th>邀請碼</th><th>類型</th><th>對象</th><th>已用</th><th>到期</th></tr></thead><tbody>
+    ${codes.map(c => `<tr><td class="code">${c.code}</td><td>${kindName[c.kind]}</td>
+      <td>${c.athlete_id ? esc(athName(c.athlete_id)) : esc(orgName(c.org_id)) + (c.squad_id ? ' · ' + esc(squadName(c.squad_id)) : '（全單位）')}</td>
+      <td>${c.used_count}/${c.max_uses}</td><td>${new Date(c.expires_at).toLocaleDateString('zh-TW')}</td></tr>`).join('') || '<tr><td colspan="5" class="mute">尚無</td></tr>'}
+    </tbody></table>
+  </div>
+  <div class="card">
+    <h2>已綁定的帳號</h2>
+    <h3>教練</h3>
+    <table><tbody>${assigns.map(a => `<tr><td>${who(a.coach_id)}</td><td>${esc(orgName(a.org_id))}${a.squad_id ? ' · ' + esc(squadName(a.squad_id)) : '（全單位）'}</td></tr>`).join('') || '<tr><td class="mute">尚無</td></tr>'}</tbody></table>
+    <h3>家長／選手</h3>
+    <table><tbody>${access.map(a => `<tr><td>${who(a.user_id)}</td><td>${esc(athName(a.athlete_id))}</td><td>${kindName[a.relation]}</td>
+      <td class="mute">${a.consent_at ? '同意書 ' + esc(a.consent_version) + '，' + new Date(a.consent_at).toLocaleDateString('zh-TW') : ''}</td></tr>`).join('') || '<tr><td class="mute">尚無</td></tr>'}</tbody></table>
+  </div>`;
+  const sync = () => {
+    const k = $('#ik').value, org = $('#iOrg').value;
+    $('#iSqL').style.display = k === 'coach' ? '' : 'none';
+    $('#iAthL').style.display = k === 'coach' ? 'none' : '';
+    $('#iSq').innerHTML = '<option value="">全單位</option>' + S.squads.filter(s => s.org_id === org).map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
+    $('#iAth').innerHTML = S.athletes.filter(a => a.org_id === org).map(a => `<option value="${a.id}">${esc(a.name)}</option>`).join('');
+  };
+  $('#ik').onchange = sync; $('#iOrg').onchange = sync; sync();
+  $('#mkCode').onclick = async () => {
+    const k = $('#ik').value;
+    if (k !== 'coach' && !$('#iAth').value) return toast('請選擇選手');
+    const code = await q(sb.rpc('create_invite', k === 'coach'
+      ? { p_kind: k, p_org: $('#iOrg').value, p_squad: $('#iSq').value || null }
+      : { p_kind: k, p_athlete: $('#iAth').value }));
+    const target = k === 'coach' ? orgName($('#iOrg').value) : athName($('#iAth').value);
+    const msg = `您好，這是「運動檢測平台」的${kindName[k]}邀請碼：${code}\n請到 ${location.origin + location.pathname} 用 Google 帳號登入，輸入邀請碼即可查看${k === 'coach' ? '負責選手' : ' ' + target + ' '}的檢測報告（30 天內有效）。`;
+    $('#newCode').innerHTML = `<div class="card" style="background:var(--pri2);margin:0"><div class="code" style="font-size:24px">${code}</div>
+      <textarea id="msg" style="margin-top:8px">${esc(msg)}</textarea><button class="b sm" id="cp">複製訊息</button></div>`;
+    $('#cp').onclick = () => { navigator.clipboard.writeText(msg); toast('已複製，可以直接貼到 LINE'); };
+  };
+}
+
+// ====== 分頁：檢測項目 ======
+function renderItems(){
+  $('#app').innerHTML = `<div class="card">
+    <h2>檢測項目庫</h2>
+    <p class="mute">「方向」決定目標線：越高越好 → 平均 + 1SD；越低越好（體脂、衝刺秒數）→ 平均 − 1SD。</p>
+    <table><thead><tr><th>代碼</th><th>名稱</th><th>單位</th><th>類別</th><th>方向</th></tr></thead><tbody>
+    ${S.items.map(i => `<tr><td class="mute">${esc(i.code)}</td><td>${esc(i.name)}</td><td>${esc(i.unit || '')}</td><td>${esc(i.category || '')}</td><td>${i.direction === 'lower' ? '越低越好' : '越高越好'}</td></tr>`).join('')}
+    </tbody></table>
+    <h3>新增項目</h3>
+    <div class="row">
+      <input id="iCode" placeholder="代碼（英文，例：sit_reach）">
+      <input id="iName" placeholder="名稱">
+      <input id="iUnit" placeholder="單位" style="width:80px">
+      <input id="iCat" placeholder="類別" style="width:100px">
+      <select id="iDir"><option value="higher">越高越好</option><option value="lower">越低越好</option></select>
+      <button class="b p" id="addI">新增</button>
+    </div>
+  </div>
+  <div class="card">
+    <h2>檢測套組</h2>
+    ${S.batteries.map(b => `<p><b>${esc(b.name)}</b>：${S.bitems.filter(x => x.battery_id === b.id).map(x => esc(S.items.find(i => i.code === x.item_code)?.name) + (x.on_radar ? ' ◆' : '')).join('、')}</p>`).join('')}
+    <p class="mute">◆ = 放進雷達圖。套組編輯介面下一版加入。</p>
+  </div>`;
+  $('#addI').onclick = async () => {
+    const code = $('#iCode').value.trim().toLowerCase(), name = $('#iName').value.trim();
+    if (!/^[a-z][a-z0-9_]*$/.test(code) || !name) return toast('代碼需為英文小寫開頭，名稱必填');
+    await q(sb.from('test_items').insert({ code, name, unit: $('#iUnit').value.trim() || null, category: $('#iCat').value.trim() || null, direction: $('#iDir').value }));
+    await loadAll(); renderItems(); toast('已新增');
+  };
+}
+
+sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_IN' && !S.user) boot(); });
+boot().catch(e => { console.error(e); $('#app').innerHTML = `<div class="center card">發生錯誤：${esc(e.message)}</div>`; });
+</script>
+</body>
+</html>
