@@ -1,0 +1,2097 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>運動檢測平台</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root{--bg:#f6f7f9;--card:#fff;--ink:#1d2433;--mute:#6b7385;--line:#e3e6ec;--pri:#2563eb;--pri2:#e8efff;--ok:#15803d;--warn:#c2410c;--r:10px}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:15px}
+  header{background:#fff;border-bottom:1px solid var(--line);padding:12px 20px;display:flex;align-items:center;gap:16px;position:sticky;top:0;z-index:5}
+  header h1{font-size:18px;margin:0}
+  header .sp{flex:1}
+  header .who{font-size:13px;display:flex;align-items:center;gap:8px}
+  .role{padding:3px 10px;border-radius:99px;font-size:12px;font-weight:700}
+  .role.admin{background:#1d4ed8;color:#fff}
+  .role.member{background:#dcfce7;color:var(--ok)}
+  .role.none{background:#eef0f4;color:var(--mute)}
+  nav{display:flex;gap:4px}
+  nav button{border:0;background:none;padding:8px 14px;border-radius:8px;cursor:pointer;font:inherit;color:var(--mute)}
+  nav button.on{background:var(--pri2);color:var(--pri);font-weight:600}
+  main{max-width:1200px;margin:0 auto;padding:20px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:18px;margin-bottom:16px}
+  .card h2{font-size:16px;margin:0 0 12px}
+  .card h3{font-size:14px;margin:16px 0 8px;color:var(--mute)}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+  label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--mute)}
+  input,select,textarea{font:inherit;padding:7px 9px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--ink)}
+  textarea{width:100%;min-height:70px}
+  button.b{font:inherit;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:#fff;cursor:pointer}
+  button.p{background:var(--pri);border-color:var(--pri);color:#fff}
+  button.ok{background:var(--ok);border-color:var(--ok);color:#fff}
+  button.sm{padding:4px 9px;font-size:13px}
+  button:disabled{opacity:.5;cursor:default}
+  table{border-collapse:collapse;width:100%}
+  th,td{border-bottom:1px solid var(--line);padding:7px 8px;text-align:left;font-size:14px}
+  th{color:var(--mute);font-weight:600;font-size:12px;background:#fafbfc}
+  .grid input{width:84px;padding:5px 6px;text-align:right}
+  .grid input.g{width:52px;text-align:center}
+  .grid input.oor{background:#fff3e0;border-color:#f59e0b}
+  .grid td{padding:4px 6px}
+  .tag{display:inline-block;padding:2px 8px;border-radius:99px;font-size:12px;background:#eef0f4;color:var(--mute)}
+  .tag.pub{background:#dcfce7;color:var(--ok)}
+  .tag.draft{background:#ffedd5;color:var(--warn)}
+  .mute{color:var(--mute);font-size:13px}
+  .split{display:grid;grid-template-columns:280px 1fr;gap:16px}.split>*{min-width:0}
+  .grid td:first-child{white-space:nowrap}nav button{white-space:nowrap}
+  .list button{display:block;width:100%;text-align:left;border:1px solid transparent;background:none;padding:9px 10px;border-radius:8px;cursor:pointer;font:inherit}
+  .list button.on{background:var(--pri2);border-color:#c7d7fe}
+  .code{font-family:ui-monospace,Consolas,monospace;font-size:16px;letter-spacing:2px;font-weight:700}
+  #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1d2433;color:#fff;padding:10px 18px;border-radius:8px;display:none;z-index:9}
+  .center{max-width:440px;margin:80px auto;text-align:center}
+  .gbtn{display:inline-flex;align-items:center;gap:10px;padding:10px 20px;border:1px solid var(--line);border-radius:8px;background:#fff;font:inherit;cursor:pointer;font-size:15px}
+  @media(max-width:1000px){.split{grid-template-columns:1fr}}
+  @media(max-width:1000px){header{flex-wrap:wrap;gap:8px 12px}nav{overflow-x:auto;max-width:100%}}
+  @media(max-width:640px){
+    header{flex-wrap:wrap;gap:8px 12px;padding:10px 14px}
+    header h1{font-size:16px}
+    nav{order:3;width:100%;overflow-x:auto}
+    nav button{white-space:nowrap;padding:6px 10px}
+    header .who .mute{display:none}
+    main{padding:12px}.card{padding:14px}
+    th,td{padding:6px 5px;font-size:13px}
+  }
+  /* 報告 */
+  .rep-head{display:flex;gap:12px;flex-wrap:wrap;align-items:end;margin-bottom:16px}
+  .charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));gap:16px;align-items:start}
+  .charts svg{width:100%;height:auto;display:block}
+  .lv{display:inline-block;padding:2px 8px;border-radius:99px;font-size:12px;font-weight:600}
+  .lv4{background:#dcfce7;color:#15803d}.lv3{background:#e0f2fe;color:#0369a1}.lv2{background:#fef9c3;color:#a16207}.lv1{background:#ffedd5;color:#c2410c}
+  td.z4{color:#15803d;font-weight:700}td.z1{color:#c2410c;font-weight:700}
+  .note{white-space:pre-wrap;line-height:1.7}
+  .ana{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+  .ana div{background:#fafbfc;border:1px solid var(--line);border-radius:8px;padding:12px}
+  .ana b{display:block;margin-bottom:6px}
+  .pchip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:5px 12px;background:#fafbfc}
+  .ana.stack{grid-template-columns:1fr;gap:10px}.ana.stack div{border-left:4px solid var(--line);padding:10px 14px}
+  .ana .g{border-left-color:#16a34a!important}.ana .w{border-left-color:#ea580c!important}.ana .r{border-left-color:#2563eb!important}
+  .ana ul{margin:0;padding-left:18px}.ana li{margin:3px 0;line-height:1.65}
+  a.lnk{color:var(--pri);cursor:pointer;text-decoration:underline}
+  .trend{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+  .modal{border:2px dashed #c7d7fe;background:#f8faff}
+  .dbars{display:flex;flex-direction:column;gap:8px}
+  .dbar{display:grid;grid-template-columns:72px 1fr 34px 70px;align-items:center;gap:8px;font-size:14px}
+  .dt{background:#eef0f4;border-radius:99px;height:12px;overflow:hidden}.dt i{display:block;height:100%;border-radius:99px}
+  .dt i.lv4{background:#16a34a}.dt i.lv3{background:#0ea5e9}.dt i.lv2{background:#eab308}.dt i.lv1{background:#ea580c}
+  .dv{font-weight:700;text-align:right}.dtag{font-size:12px}
+  .badge{display:flex;gap:24px;align-items:center;margin-bottom:16px}
+  .bnum{font-size:44px;font-weight:800;line-height:1.1;background:none!important}.bnum small{font-size:16px;color:var(--mute)}
+  .bnum.lv4{color:#15803d}.bnum.lv3{color:#0369a1}.bnum.lv2{color:#a16207}.bnum.lv1{color:#c2410c}
+  .mtiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:8px}
+  .mtile{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#fafbfc}
+  .mbig{font-size:28px;font-weight:800;margin:2px 0}
+  .pfind{border-left:4px solid #f59e0b;background:#fffbeb;border-radius:6px;padding:10px 14px;margin:10px 0}
+  .pfind p{margin:6px 0;font-size:14px;line-height:1.7}
+  .gbar{display:inline-block;width:70px;height:8px;background:#eef0f4;border-radius:99px;overflow:hidden;vertical-align:middle}.gbar i{display:block;height:100%;background:#2563eb}
+  .addf{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:flex-end}.addf label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute)}.addf input{font-size:15px}.addf .seg button{padding:8px 12px;color:var(--ink)}.addf .seg button.on{color:#fff}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}.seg button{border:0;background:#fff;padding:8px 14px;cursor:pointer;font:inherit;color:var(--mute)}.seg button.on{background:var(--pri);color:#fff}
+  tr.st td{background:#f1f5f9;font-weight:700;color:#334155;font-size:13px}table.bat tr.st td{background:#f1f5f9;font-weight:700;color:#334155}table.bat tr.off td:nth-child(n+3){color:#94a3b8}table.bat select,table.bat input[data-note]{font-size:13px;padding:5px 7px}
+  .chg{font-weight:700}.chg.good{color:#15803d}.chg.bad{color:#c2410c}.chg.mid{color:var(--mute)}
+
+  /* ===== 視覺整理：字體、間距、層次 ===== */
+  :root{--bg:#f4f6f9;--ink:#1f2937;--ink2:#374151;--mute:#6b7280;--line:#e5e7eb;--line2:#f0f2f5;--pri:#2563eb;--pri2:#eaf1ff;--r:14px;--sh:0 1px 2px rgba(16,24,40,.04),0 1px 3px rgba(16,24,40,.06)}
+  body{font-size:15px;line-height:1.6;letter-spacing:.01em;-webkit-font-smoothing:antialiased;font-feature-settings:"palt" 0}
+  header{padding:10px 24px;box-shadow:0 1px 0 var(--line)}
+  header h1{font-size:17px;font-weight:700;letter-spacing:.04em;display:flex;align-items:center;gap:8px}
+  header h1::before{content:"";width:10px;height:22px;border-radius:3px;background:linear-gradient(180deg,#2563eb,#60a5fa)}
+  nav button{font-size:14.5px;padding:7px 13px}
+  nav button:hover{background:#f3f4f6;color:var(--ink)}
+  nav button.on,nav button.on:hover{background:var(--pri2);color:var(--pri)}
+  main{max-width:1180px;padding:24px}
+  .card{border-color:var(--line);border-radius:var(--r);padding:22px 24px;margin-bottom:18px;box-shadow:var(--sh)}
+  .card h2{font-size:17px;font-weight:700;margin:0 0 14px;letter-spacing:.02em}
+  .card h3{font-size:13.5px;font-weight:700;margin:18px 0 8px;color:var(--ink2);letter-spacing:.03em}
+  .mute{color:var(--mute);font-size:13px;line-height:1.65}
+  p{margin:6px 0}
+  label{font-size:12.5px;font-weight:500}
+  input,select,textarea{padding:8px 10px;border-radius:8px;border-color:#d8dce3;transition:border-color .15s,box-shadow .15s}
+  input:focus,select:focus,textarea:focus{outline:none;border-color:#93b4fb;box-shadow:0 0 0 3px rgba(37,99,235,.14)}
+  label.b{display:inline-flex;align-items:center;gap:6px;padding:8px 15px;border-radius:9px;border:1px solid #d8dce3;background:#fff;font-size:15px!important;font-weight:500;color:var(--ink)!important;cursor:pointer;line-height:1.4}label.b:hover{background:#f6f7f9}
+  button.b{padding:8px 15px;border-radius:9px;border-color:#d8dce3;font-weight:500;transition:background .15s,border-color .15s}
+  button.b:hover:not(:disabled){background:#f6f7f9;border-color:#c9ced8}
+  button.p,button.p:hover:not(:disabled){background:var(--pri);border-color:var(--pri);color:#fff;box-shadow:0 1px 2px rgba(37,99,235,.3)}
+  button.p:hover:not(:disabled){background:#1d4ed8}
+  button.ok:hover:not(:disabled){background:#166534;color:#fff}
+  button.sm{padding:5px 10px;font-size:13px;border-radius:8px}
+  table{font-variant-numeric:tabular-nums}
+  th,td{padding:9px 10px;border-bottom-color:var(--line2);font-size:14px}
+  th{font-size:12.5px;font-weight:600;color:var(--mute);background:#f8fafc;border-bottom:1px solid var(--line);white-space:nowrap}
+  tbody tr:hover td{background:#fafbfd}
+  tr.st td,table.bat tr.st td{background:#f3f6fa!important;color:#475569;font-size:12.5px;font-weight:700;letter-spacing:.08em;padding:7px 10px}
+  .grid td{padding:5px 6px}
+  .lv{padding:2px 9px;font-size:12px;letter-spacing:.02em;white-space:nowrap}
+  .tag{font-size:12px;padding:2px 9px}
+  .seg{border-color:#d8dce3;border-radius:9px}.seg button{font-size:14px}.seg button:hover:not(.on){background:#f6f7f9}
+  .rep-head{gap:14px;margin-bottom:18px}
+  .rephd h2{font-size:22px!important;margin:0 0 4px!important;letter-spacing:.03em}
+  .ana.stack div{background:#fbfcfd;border-radius:10px}
+  .ana b{font-size:14.5px}
+  .ana li{font-size:14.5px}
+  .mtile{border-radius:12px;padding:12px 14px}
+  .mbig{font-size:30px;line-height:1.2}
+  .pfind{border-radius:10px}
+  .list button{padding:10px 12px;border-radius:10px;line-height:1.5}
+  .list button:hover:not(.on){background:#f6f7f9}
+  #toast{border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.18);font-size:14px}
+  svg text{paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}
+  @media(max-width:640px){main{padding:12px}.card{padding:16px}.card h2{font-size:16px}.rephd h2{font-size:19px!important}th,td{padding:7px 6px;font-size:13.5px}}
+  @media print{@page{size:A4;margin:12mm}header,.noprint,#demoBar{display:none!important}body{background:#fff;font-size:12px}main{padding:0;max-width:none}.card{border:0;padding:4px 0;margin:0 0 6px}tr,svg,.ana>div,.pfind,.charts>div,.trend>div,h2,h3{break-inside:avoid}h2,h3{break-after:avoid}h2{font-size:15px;margin:4px 0}td,th{padding:3px 6px!important}.charts{grid-template-columns:1fr 1fr!important}.trend{grid-template-columns:repeat(4,1fr)!important}.ana li{line-height:1.4;margin:1px 0}.pfind p{margin:2px 0}.mute{font-size:11px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>運動檢測平台</h1>
+  <nav id="nav"></nav>
+  <span class="sp"></span>
+  <span class="who" id="who"></span>
+  <button class="b sm" id="logout" style="display:none">登出</button>
+</header>
+<main id="app"><div class="center mute">載入中…</div></main>
+<div id="toast"></div>
+
+<script>
+// ====== 設定 ======
+const SUPABASE_URL = 'https://amttkndcapyqmtzwfzne.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_zr8Yn12hgqiEz-VA80zmag_M14VbqNN';
+const CONSENT_VERSION = 'v1';
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+// ====== 小工具 ======
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function toast(msg, ms = 2500){ const t = $('#toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(t._h); t._h = setTimeout(() => t.style.display = 'none', ms); }
+async function q(p){ const { data, error } = await p; if (error){ toast('錯誤：' + error.message, 5000); throw error; } return data; }
+const GRADE_NAMES = ['', '小一','小二','小三','小四','小五','小六','國一','國二','國三','高一','高二','高三'];
+const SEX = { M: '男', F: '女' };
+// 台灣學制：9/1 前滿 6 歲入小一。依檢測日期推算年級
+function gradeAt(birth, testDate){
+  if (!birth || !testDate) return null;
+  const b = new Date(birth), d = new Date(testDate);
+  const sy = d.getMonth() >= 7 ? d.getFullYear() : d.getFullYear() - 1;           // 8 月起算新學年
+  const cohort = (b.getMonth() > 8 || (b.getMonth() === 8 && b.getDate() >= 2)) ? b.getFullYear() + 1 : b.getFullYear();
+  const g = sy - cohort - 5;
+  return g >= 1 && g <= 12 ? g : null;
+}
+
+// ====== 狀態 ======
+const S = { user: null, profile: null, tab: 'orgs', orgs: [], squads: [], athletes: [], items: [], batteries: [], bitems: [], sessions: [], selOrg: null, selSession: null };
+
+// ====== 登入 ======
+async function boot(){
+  const { data: { session } } = await sb.auth.getSession();
+  S.user = session?.user || null;
+  if (!S.user) return renderLogin();
+  $('#who').textContent = S.user.email;
+  $('#logout').style.display = '';
+  S.profile = (await q(sb.from('profiles').select('*').eq('id', S.user.id).maybeSingle())) || {};
+  if (S.profile.is_tester){ setRole('管理員', 'admin'); await loadAll(); renderNav(); render(); }
+  else {
+    const [ca, aa] = await Promise.all([
+      q(sb.from('coach_assignments').select('org_id').eq('coach_id', S.user.id)),
+      q(sb.from('athlete_access').select('relation,athlete_id').eq('user_id', S.user.id)),
+    ]);
+    const roles = [];
+    if (ca.length) roles.push('教練');
+    if (aa.length) roles.push('選手');
+    setRole(roles.join('・') || '尚未綁定', roles.length ? 'member' : 'none');
+    S.isCoach = ca.length > 0; S.isFamily = aa.length > 0;
+    await loadAll();
+    S.tabs = {};
+    if (S.isCoach) S.tabs.group = '團體報告';
+    if (S.isFamily || S.isCoach) S.tabs.athlete = '個人報告';
+    S.tabs.redeem = '綁定邀請碼';
+    S.tab = Object.keys(S.tabs)[0];
+    renderNav(); render();
+  }
+}
+function setRole(label, kind){
+  $('#who').innerHTML = `<span class="role ${kind}">${esc(label)}</span> ${esc(S.profile.display_name || '')} <span class="mute">${esc(S.user.email)}</span>`;
+}
+function renderLogin(){
+  $('#nav').innerHTML = '';
+  $('#app').innerHTML = `<div class="center card">
+    <h2 style="font-size:20px">運動檢測平台</h2>
+    <p class="mute">檢測端、教練、選手請使用 Google 帳號登入</p>
+    <button class="gbtn" id="glogin"><svg width="18" height="18" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.9 6.1C12.5 13.6 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.6 5.9c4.4-4.1 7-10.1 7-17.6z"/><path fill="#FBBC05" d="M10.6 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.2 0-11.5-4.2-13.4-9.9l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg>使用 Google 登入</button>
+    <p class="mute" style="margin-top:20px;font-size:12px"><a href="privacy.html" target="_blank">隱私權政策</a></p>
+  </div>`;
+  $('#glogin').onclick = () => sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } });
+}
+$('#logout').onclick = async () => { await sb.auth.signOut(); location.reload(); };
+
+// ====== 教練 / 選手：綁定邀請碼 ======
+function renderRedeem(){
+  const kids = S.athletes;
+  $('#app').innerHTML = `<div class="center card" style="text-align:left;margin-top:20px">
+    <h2>歡迎，${esc(S.profile.display_name || S.user.email)}</h2>
+    ${S.isCoach ? `<p>教練身分：${[...new Set(S.athletes.map(a => a.org_id))].map(id => esc(orgName(id))).join('、')}</p>` : ''}
+    ${S.isFamily ? `<p>已綁定選手：${kids.map(k => esc(k.name)).join('、')}</p>` : ''}
+    ${!S.isCoach && !S.isFamily ? `<p class="mute">尚未綁定任何選手。請輸入檢測端提供的邀請碼。</p>` : '<p class="mute">有新的邀請碼（例如第二個孩子）可以在這裡繼續綁定。</p>'}
+    <h3>輸入邀請碼</h3>
+    <div class="row"><input id="code" placeholder="8 碼邀請碼" style="text-transform:uppercase;flex:1"></div>
+    <label style="flex-direction:row;align-items:flex-start;gap:8px;margin-top:12px;color:var(--ink);font-size:13px">
+      <input type="checkbox" id="consent" style="margin-top:3px">
+      <span>（選手請勾選）我是選手本人或家長，已取得家長（法定代理人）同意，同意檢測單位蒐集、處理與利用孩子的身體組成及體能檢測資料，僅用於訓練與運動表現分析，並僅提供給負責教練與本人／家長查看。</span>
+    </label>
+    <div style="margin-top:12px"><button class="b p" id="redeem">確認綁定</button></div>
+  </div>`;
+  $('#redeem').onclick = async () => {
+    const code = $('#code').value.trim().toUpperCase();
+    if (!code) return toast('請輸入邀請碼');
+    const kind = await q(sb.rpc('redeem_invite', { p_code: code, p_consent: $('#consent').checked, p_consent_version: CONSENT_VERSION }));
+    toast(kind === 'coach' ? '已綁定為教練' : '綁定成功');
+    setTimeout(() => location.reload(), 800);
+  };
+}
+
+// ====== 檢測端：載入 ======
+async function loadAll(){
+  const [orgs, squads, athletes, items, batteries, bitems, sessions] = await Promise.all([
+    q(sb.from('organizations').select('*').order('name')),
+    q(sb.from('squads').select('*').order('name')),
+    q(sb.from('athletes').select('*').order('name')),
+    q(sb.from('test_items').select('*').order('category').order('code')),
+    q(sb.from('test_batteries').select('*').order('name')),
+    q(sb.from('battery_items').select('*').order('sort_order')),
+    q(sb.from('test_sessions').select('*').order('test_date', { ascending: false })),
+  ]);
+  Object.assign(S, { orgs, squads, athletes, items, batteries, bitems, sessions });
+  if (!S.selOrg && orgs.length) S.selOrg = orgs[0].id;
+}
+const TESTER_TABS = { orgs: '單位與選手', sessions: '檢測場次', group: '團體報告', athlete: '個人報告', invites: '邀請碼', items: '專項設定' };
+function renderNav(){
+  const tabs = S.profile.is_tester ? TESTER_TABS : S.tabs;
+  $('#nav').innerHTML = Object.entries(tabs).map(([k, v]) => `<button data-t="${k}" class="${S.tab === k ? 'on' : ''}">${v}</button>`).join('');
+  $('#nav').querySelectorAll('button').forEach(b => b.onclick = () => { if (!leaveOk()) return; S.tab = b.dataset.t; renderNav(); render(); });
+}
+function render(){ ({ orgs: renderOrgs, sessions: renderSessions, invites: renderInvites, items: renderItems,
+                      group: renderGroupReport, athlete: renderAthleteReport, redeem: renderRedeem })[S.tab](); }
+// 輸入頁有沒存的數據：離開前提醒
+const leaveOk = () => !S.dirty || confirm('還有沒儲存的數據，確定要離開？（離開會遺失）') && !(S.dirty = false);
+window.addEventListener('beforeunload', e => { if (S.dirty){ e.preventDefault(); e.returnValue = ''; } });
+// 常見數值範圍（國小到高中）：超出只提醒，不擋
+const RANGE = { height: [95, 205], weight: [15, 130], fat: [3, 50], fatMass: [1, 50], waist: [40, 120], smm: [5, 40], smmi: [3, 10],
+  grip: [2, 75], moti: [0, 100], balAp: [0, 400], balT: [0, 10], cmjH: [5, 75], cmjFt: [0.15, 0.8], cmjPow: [150, 6000], cmjRsi: [0.05, 1.2], agi: [4, 10], spr: [1.5, 4], broadJump: [60, 320] };
+const rangeOf = c => RANGE[c] || RANGE[/^grip[RL]\d/.test(c) ? 'grip' : ['motiRisk', 'coreIdx', 'balIdx'].includes(c) ? 'moti' : /^bal[RL](ap|ml)$/.test(c) ? 'balAp' : /^bal[RL]t$/.test(c) ? 'balT'
+  : /^cmjH\d/.test(c) ? 'cmjH' : /^cmjFt\d/.test(c) ? 'cmjFt' : /^cmjPow\d/.test(c) ? 'cmjPow' : /^cmjRsi\d/.test(c) ? 'cmjRsi' : /^agi[RL]\d/.test(c) ? 'agi' : /^spr\d/.test(c) ? 'spr' : ''];
+const outOfRange = (c, v) => { const r = rangeOf(c); return r && v !== '' && !isNaN(+v) && (+v < r[0] || +v > r[1]); };
+function goAthlete(id){ S.rAthlete = id; S.raSession = null; S.tab = 'athlete'; renderNav(); render(); }
+const orgName = id => S.orgs.find(o => o.id === id)?.name || '';
+const squadName = id => S.squads.find(s => s.id === id)?.name || '';
+
+// =====================================================================
+//  分析引擎（移植自曼齡評估系統：衍生指標、公開標準、綜合分數、變化門檻）
+// =====================================================================
+const itemOf = c => S.items.find(i => i.code === c);
+const fmt = (v, it) => (v === null || v === undefined || v === '' || isNaN(v)) ? '—' : (+v).toFixed(it?.decimals ?? 1);
+const mean = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : null;
+const COL = { blue: '#2563eb', orange: '#ea580c', green: '#16a34a', grey: '#94a3b8' };
+
+// ---- 衍生指標（存檔時自動計算，公式同曼齡 derive()） ----
+function asymOf(lp){ return (lp != null && lp > 0 && lp < 100) ? Math.abs(100 - 2 * lp) / Math.max(lp, 100 - lp) * 100 : null; }
+// 每個最佳值對應的試測欄位
+const TRIALS = [['gripR', ['gripR1', 'gripR2'], Math.max], ['gripL', ['gripL1', 'gripL2'], Math.max],
+  // CMJ 只輸入最佳那一跳（測力板上直接看），不記每一跳
+  ['sprint_10m', ['spr1', 'spr2', 'spr3'], Math.min], ['agiR', ['agiR1', 'agiR2'], Math.min], ['agiL', ['agiL1', 'agiL2'], Math.min]];
+const TRIAL_CODES = TRIALS.flatMap(t => t[1]);
+// 持劍手／慣用前腳：選手資料的持劍手（空白當右手）；前腳沒填 = 同持劍手
+const domSide = a => a?.dominant_hand === 'L' ? 'L' : 'R';
+const leadSide = a => a?.lead_foot || domSide(a);
+function computeDerived(v0, a = {}){
+  let v = v0;
+  const o = {}, has = k => v[k] !== undefined && v[k] !== null && !isNaN(v[k]);
+  // SMMI = InBody 報告的 SMI（四肢骨骼肌量 ÷ 身高²），直接輸入，不在這裡計算
+  // 試測取最佳：握力左右各 2 次取最高；10 m 衝刺 3 次、5-10-5 每方向 2 次取最快（CMJ 直接輸入最佳值）。沒有試測紀錄時沿用原本的值
+  const pick = (ks, k, fn) => { const t = ks.filter(has).map(x => v[x]); return t.length ? fn(...t) : has(k) ? v[k] : null; };
+  for (const [k, ks, fn] of TRIALS) if (k !== 'agiR' && k !== 'agiL') o[k] = pick(ks, k, fn);
+  Object.keys(o).forEach(k => { if (o[k] !== null) v = { ...v, [k]: o[k] }; });   // 後面的計算用最佳值
+  const dR = domSide(a) === 'R';
+  o.gripDom = has(dR ? 'gripR' : 'gripL') ? v[dR ? 'gripR' : 'gripL'] : null;
+  o.gripNon = has(dR ? 'gripL' : 'gripR') ? v[dR ? 'gripL' : 'gripR'] : null;
+  // Moti 單腳平衡：右腳／左腳 = 該腳站立時「前後移動 + 左右移動」（mm，越小越穩）
+  const sway = f => has(f + 'ap') && has(f + 'ml') ? v[f + 'ap'] + v[f + 'ml'] : null;
+  o.balRs = sway('balR');
+  o.balLs = sway('balL');
+  // 5-10-5：向右／向左各 2 次，取較快的一次；沒有試跑紀錄時沿用直接輸入的值
+  const best = (k1, k2, k) => { const t = [k1, k2].filter(has).map(x => v[x]); return t.length ? Math.min(...t) : has(k) ? v[k] : null; };
+  o.agiR = best('agiR1', 'agiR2', 'agiR');
+  o.agiL = best('agiL1', 'agiL2', 'agiL');
+  const sides = [o.agiR, o.agiL].filter(x => x !== null);
+  o.agi = sides.length ? Math.min(...sides) : null;
+  o.agiDiff = o.agiR !== null && o.agiL !== null ? Math.abs(o.agiR - o.agiL) : null;   // 左右最佳秒差
+  o.codDef = o.agi !== null && has('sprint_10m') ? o.agi - v.sprint_10m : null;   // 依計畫表：敏捷時間 − 直線衝刺時間
+  o.bmi = has('weight') && has('height') && v.height > 0 ? v.weight / (v.height / 100) ** 2 : null;
+  o.whtr = has('waist') && has('height') && v.height > 0 ? v.waist / v.height : null;   // 腰圍身高比
+  o.hgs = (has('gripR') || has('gripL')) ? Math.max(has('gripR') ? v.gripR : 0, has('gripL') ? v.gripL : 0) : null;
+  o.rel = has('pf') && has('weight') && v.weight > 0 ? v.pf / v.weight : null;
+  const bw = has('weight') ? v.weight * 9.81 : null;
+  o.ratio = has('pf') && has('f200') && bw && v.pf > bw ? (v.f200 - bw) / (v.pf - bw) * 100 : null;
+  o.asym = has('pfLp') ? asymOf(v.pfLp) : null;
+  o.cmjRel = has('cmjPow') && has('weight') && v.weight > 0 ? v.cmjPow / v.weight : null;
+  o.cmjAsym = has('cmjLp') ? asymOf(v.cmjLp) : null;
+  o.eur = has('cmjH') && has('sjH') && v.sjH > 0 ? v.cmjH / v.sjH : null;
+  const lr = (r, l) => has(r) && has(l) && Math.max(v[r], v[l]) > 0 ? Math.abs(v[r] - v[l]) / Math.max(v[r], v[l]) * 100 : null;
+  o.gripAsym = lr('gripR', 'gripL');   // 左右差異 % =（強側 − 弱側）÷ 強側
+  o.legAsym = lr('legR', 'legL');
+  o.thighAsym = lr('thighR', 'thighL');
+  o.plank = has('plankR') && has('plankL') ? Math.min(v.plankR, v.plankL) : null;   // 英國擊劍：兩側都要達標，以較弱側計
+  o.plankAsym = lr('plankR', 'plankL');
+  o.agiAsym = o.agiR !== null && o.agiL !== null ? Math.abs(o.agiR - o.agiL) / Math.max(o.agiR, o.agiL) * 100 : null;
+  return o;
+}
+
+// ---- 年齡層與公開標準（數字來自曼齡 DEFAULT_NORMS：[平均, 標準差]） ----
+const BAND_LABEL = { 6: '6–8 歲', 9: '9–11 歲', 12: '12–14 歲', 15: '15–17 歲', 18: '18–22 歲', 23: '23–29 歲', 30: '30–39 歲', 40: '40–49 歲', 50: '50–59 歲', 60: '60–69 歲', 70: '70–79 歲', 80: '80 歲以上' };
+const bandOf = a => a < 9 ? 6 : a < 12 ? 9 : a < 15 ? 12 : a < 18 ? 15 : a < 23 ? 18 : a < 30 ? 23 : a < 40 ? 30 : a < 50 ? 40 : a < 60 ? 50 : a < 70 ? 60 : a < 80 ? 70 : 80;
+function ageAt(birth, date){
+  if (!birth || !date) return null; const b = new Date(birth), t = new Date(date);
+  let a = t.getFullYear() - b.getFullYear(); const m = t.getMonth() - b.getMonth(); if (m < 0 || (m === 0 && t.getDate() < b.getDate())) a--; return a;
+}
+const PUB = {
+  rel:   { M: { 18: [32, 5.5], 23: [31, 5.5], 30: [30, 5.5], 40: [28, 5], 50: [25, 5], 60: [22, 4.5], 70: [19, 4], 80: [16, 4] },
+           F: { 18: [24, 4.5], 23: [24, 4.5], 30: [23, 4.5], 40: [22, 4], 50: [20, 4], 60: [18, 3.5], 70: [15.5, 3.5], 80: [13, 3] } },
+  hgs:   { M: { 6: [11, 3], 9: [17, 4], 12: [27, 7], 15: [37, 7], 18: [44, 7.5], 23: [45, 7.5], 30: [44, 7.5], 40: [42, 7], 50: [39, 7], 60: [35, 6.5], 70: [30, 6], 80: [25, 5.5] },
+           F: { 6: [10, 3], 9: [15, 3.5], 12: [22, 5], 15: [26, 5], 18: [28, 5], 23: [28, 5], 30: [28, 5], 40: [26, 5], 50: [24, 5], 60: [22, 4.5], 70: [19, 4.5], 80: [16, 4] } },
+  smi:   { M: { 18: [8.0, 0.8], 23: [8.0, 0.8], 30: [8.0, 0.8], 40: [7.9, 0.8], 50: [7.7, 0.8], 60: [7.4, 0.8], 70: [7.1, 0.75], 80: [6.8, 0.75] },
+           F: { 18: [6.3, 0.7], 23: [6.3, 0.7], 30: [6.3, 0.7], 40: [6.3, 0.7], 50: [6.2, 0.7], 60: [6.0, 0.65], 70: [5.8, 0.65], 80: [5.6, 0.65] } },
+  fat:   { M: { 6: [17, 6], 9: [20, 7], 12: [19, 7], 15: [16, 6], 18: [17, 6], 23: [19, 6], 30: [21, 5.5], 40: [24, 5], 50: [25, 5], 60: [26, 5], 70: [26, 5], 80: [25, 5] },
+           F: { 6: [20, 6], 9: [23, 6], 12: [25, 6], 15: [27, 6], 18: [27, 6], 23: [28, 6], 30: [28, 5.5], 40: [30, 5.5], 50: [32, 5.5], 60: [33, 5.5], 70: [34, 5.5], 80: [33, 5.5] } },
+  cmjH:  { M: { 6: [16, 4], 9: [21, 4.5], 12: [27, 5.5], 15: [33, 6], 18: [37, 6.5], 23: [36, 6.5], 30: [34, 6], 40: [31, 6], 50: [26, 5.5], 60: [21, 5], 70: [16, 4.5], 80: [12, 4] },
+           F: { 6: [15, 3.5], 9: [19, 4], 12: [22, 4.5], 15: [25, 4.5], 18: [26, 5], 23: [26, 5], 30: [24, 4.5], 40: [21, 4.5], 50: [17, 4], 60: [13.5, 3.5], 70: [10.5, 3], 80: [8, 3] } },
+  ratio: { M: { 18: [62, 11], 23: [62, 11], 30: [62, 11], 40: [62, 11], 50: [62, 11], 60: [62, 11], 70: [62, 11], 80: [62, 11] },
+           F: { 18: [62, 11], 23: [62, 11], 30: [62, 11], 40: [62, 11], 50: [62, 11], 60: [62, 11], 70: [62, 11], 80: [62, 11] } },
+};
+// 不分年齡的固定參考（曼齡：左右差異平均 7.5%、標準差 5）
+const FIXED = { asym: [7.5, 5], cmjAsym: [7.5, 5], gripAsym: [10, 6], legAsym: [5, 4], motiRisk: [33, 26], coreIdx: [33, 26], balIdx: [30, 24] };
+
+// ---- 台灣常模 ----
+// 張顯洋（2002）。台灣青少年學生手握力及指捏力常模的建立與研究。慈濟醫學，14(4)，241–252。表 1：6–22 歲男女左右手握力（磅，平均 ± 標準差；1993–1995 年測量）
+const TW_GRIP_LB = {
+  M: { 6: { L: [17, 4], R: [17, 4] }, 7: { L: [25, 6], R: [27, 7] }, 8: { L: [29, 7], R: [31, 9] }, 9: { L: [37, 8], R: [40, 8] }, 10: { L: [42, 8], R: [46, 8] }, 11: { L: [47, 11], R: [52, 12] }, 12: { L: [55, 13], R: [60, 13] }, 13: { L: [68, 15], R: [75, 15] }, 14: { L: [80, 16], R: [88, 19] }, 15: { L: [90, 17], R: [98, 17] }, 16: { L: [97, 17], R: [104, 17] }, 17: { L: [101, 20], R: [110, 20] }, 18: { L: [107, 27], R: [113, 26] }, 19: { L: [107, 25], R: [114, 26] }, 20: { L: [108, 26], R: [114, 27] }, 21: { L: [107, 22], R: [113, 24] }, 22: { L: [102, 23], R: [106, 22] } },
+  F: { 6: { L: [18, 4], R: [19, 4] }, 7: { L: [19, 5], R: [21, 6] }, 8: { L: [24, 6], R: [26, 6] }, 9: { L: [26, 7], R: [28, 9] }, 10: { L: [37, 8], R: [40, 10] }, 11: { L: [45, 9], R: [49, 10] }, 12: { L: [46, 9], R: [52, 11] }, 13: { L: [53, 11], R: [58, 11] }, 14: { L: [53, 8], R: [59, 9] }, 15: { L: [59, 10], R: [67, 11] }, 16: { L: [63, 11], R: [70, 11] }, 17: { L: [65, 10], R: [73, 11] }, 18: { L: [60, 10], R: [66, 9] }, 19: { L: [62, 14], R: [67, 16] }, 20: { L: [63, 15], R: [70, 16] }, 21: { L: [61, 9], R: [67, 11] }, 22: { L: [66, 12], R: [71, 13] } },
+};
+const LB = 0.45359;
+// 教育部 7–23 歲中小學生立定跳遠百分等級常模（公分）：P5, P10 … P95
+const TW_BJ = {"M":{"7":[73,81,87,91,94,98,101,103,106,109,112,114,117,120,123,127,131,136,144],"8":[83,91,97,101,105,108,111,114,117,120,123,126,129,132,135,139,143,149,157],"9":[97,105,111,115,119,123,126,129,132,135,137,140,143,146,150,154,158,164,172],"10":[103,111,117,121,125,129,132,135,137,140,143,146,149,152,155,159,164,169,177],"11":[111,119,125,130,134,137,140,143,146,149,152,155,158,161,165,169,173,179,188],"12":[120,130,136,141,145,149,152,156,159,162,165,169,172,176,179,184,189,195,204],"13":[131,141,148,153,158,162,166,170,173,177,180,184,187,191,195,200,205,212,222],"14":[138,149,157,163,168,172,177,181,184,188,192,196,200,204,209,214,220,227,238],"15":[149,160,167,173,178,183,187,191,195,199,202,206,210,214,219,224,230,238,249],"16":[151,163,171,178,183,188,193,197,201,205,209,213,218,222,227,233,239,247,259],"17":[160,171,179,185,190,195,199,203,207,211,214,218,222,227,231,236,242,250,261],"18":[166,177,185,191,196,200,204,208,212,216,220,224,228,232,236,242,247,255,266],"19":[189,198,203,208,212,215,219,222,225,228,231,234,237,240,244,247,252,258,266],"20":[191,200,205,210,214,217,220,224,226,229,232,235,238,241,245,249,253,259,268],"21":[190,199,204,209,213,217,220,223,226,229,232,235,238,241,245,249,253,259,268],"22":[191,199,205,210,214,217,220,223,227,230,232,236,239,242,245,249,254,260,268],"23":[189,198,204,209,213,216,220,223,226,229,232,235,238,242,245,249,254,260,269]},"F":{"7":[65,72,77,80,84,87,89,92,94,97,99,102,104,107,110,113,117,122,129],"8":[73,81,86,90,93,96,99,102,104,107,109,112,114,117,120,124,128,133,140],"9":[86,94,99,103,107,110,113,116,119,121,124,127,130,133,136,140,144,149,157],"10":[95,102,108,112,115,118,121,124,127,129,132,135,138,140,144,147,151,157,164],"11":[101,109,114,119,122,126,129,132,135,138,140,143,146,149,153,156,161,166,174],"12":[107,116,121,126,130,133,136,140,143,145,148,151,154,158,161,165,169,175,184],"13":[111,119,125,130,134,137,141,144,147,150,153,156,159,162,166,170,174,180,189],"14":[110,119,125,130,134,138,141,144,147,151,154,157,160,163,167,171,176,182,191],"15":[112,121,127,131,136,139,143,146,149,152,155,158,161,165,168,172,177,183,192],"16":[116,125,130,135,139,142,146,149,152,155,157,160,163,167,170,174,179,184,193],"17":[116,125,131,135,139,143,146,149,152,155,158,161,164,168,171,175,180,186,194],"18":[120,128,134,138,142,146,149,152,155,158,161,164,167,170,173,177,182,187,196],"19":[130,137,141,145,148,151,154,156,159,161,163,166,168,171,174,177,180,185,192],"20":[130,137,142,146,149,152,154,157,159,162,164,167,169,172,175,178,182,186,193],"21":[130,137,142,146,149,152,155,158,160,163,165,168,170,173,176,179,183,188,195],"22":[132,139,144,147,150,153,156,158,161,163,165,168,170,173,176,179,182,187,194],"23":[131,138,143,146,149,152,155,157,160,162,165,167,169,172,175,178,182,186,193]}};
+const BJ_P = [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95];
+// 百分位 → z（Acklam 近似）
+function invNorm(p){
+  p = Math.min(0.995, Math.max(0.005, p));
+  const a = [-39.6968302866538, 220.946098424521, -275.928510446969, 138.357751867269, -30.6647980661472, 2.50662827745924], b = [-54.4760987982241, 161.585836858041, -155.698979859887, 66.8013118877197, -13.2806815528857], c = [-0.00778489400243029, -0.322396458041136, -2.40075827716184, -2.54973253934373, 4.37466414146497, 2.93816398269878], d = [0.00778469570904146, 0.32246712907004, 2.445134137143, 3.75440866190742];
+  const q = Math.min(p, 1 - p), t = Math.sqrt(-2 * Math.log(q));
+  let x = p > 0.02425 && p < 0.97575 ? (() => { const r = (p - .5) * (p - .5), u = p - .5; return (((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * u / (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1); })()
+    : (((((c[0] * t + c[1]) * t + c[2]) * t + c[3]) * t + c[4]) * t + c[5]) / ((((d[0] * t + d[1]) * t + d[2]) * t + d[3]) * t + 1);
+  return p < 0.02425 ? x : p > 0.97575 ? -x : x;
+}
+// 依百分等級表把成績換成百分位（線性內插）
+function pctFromTable(row, v){
+  if (v < row[0]) return 0.03; if (v > row[18]) return 0.97;   // 低於 P5／高於 P95
+  for (let i = 0; i < 18; i++) if (v <= row[i + 1]) return (BJ_P[i] + (BJ_P[i + 1] - BJ_P[i]) * (v - row[i]) / (row[i + 1] - row[i])) / 100;
+}
+function twRef(code, a, age){
+  if (age == null || !a.sex) return null;
+  const hand = code === 'gripR' || code === 'gripDom' ? 'R' : code === 'gripL' || code === 'gripNon' ? 'L' : null;
+  if (hand){   // 持劍手≈右手常模、非持劍手≈左手常模（樣本 9 成以上慣用右手）
+    const g = TW_GRIP_LB[a.sex]?.[age]?.[hand]; if (!g) return null;
+    return { mean: g[0] * LB, sd: g[1] * LB, src: 'pub', label: `台灣常模（${age} 歲${SEX[a.sex]}，張顯洋 2002）` };
+  }
+  if (code === 'broadJump'){
+    const row = TW_BJ[a.sex]?.[age]; if (!row) return null;
+    return { mean: row[9], src: 'pub', label: `教育部常模（${age} 歲${SEX[a.sex]}，P50）`, toZ: v => invNorm(pctFromTable(row, v)) };
+  }
+  return null;
+}
+
+// ---- 不是擊劍的專項：不顯示劍種，「持劍手」改叫「慣用手」 ----
+const isFencing = sport => /擊劍|fenc/i.test(sport || '');
+const unFence = (html, sport) => isFencing(sport) ? html : html
+  .replace(/擊劍是單邊運動，長期以持劍側攻防，容易造成兩側不平衡/g, '兩側差太多容易造成代償或受傷')
+  .replace(/擊劍前進後退、/g, '').replace(/非持劍/g, '非慣用').replace(/持劍/g, '慣用');
+
+// ---- 擊劍劍種與權重 ----
+const WEAPONS = { foil: '鈍劍（花劍）', epee: '銳劍', sabre: '軍刀' };
+// 依蔣來福、沈易利（2009）：鈍劍、軍刀以爆發力、速度、協調、敏捷為極重要，力量、肌耐力為次要；
+// 銳劍以力量、爆發力、肌耐力、速度為極重要；三劍種心肺耐力相對不重要。單邊運動 → 平衡（左右對稱）維持一定比重
+const WEAPON_W = {
+  foil:  { body: 10, str: 15, pow: 30, bal: 15, post: 15, spd: 30, skill: 20 },
+  sabre: { body: 10, str: 15, pow: 30, bal: 15, post: 15, spd: 30, skill: 20 },
+  epee:  { body: 10, str: 25, pow: 30, bal: 15, post: 15, spd: 20, skill: 20 },
+};
+// ---- 長期目標：英國擊劍 Cadet（U17）／Junior（U20）國際賽選拔體能門檻（2014–15） ----
+const BENCH = { label: '英國擊劍 U17／U20 選拔門檻', items: {
+  broadJump: { M: 195, F: 155 }, agility7557: { M: 8.5, F: 10 }, rla: { M: 85, F: 90 }, plank: { M: 90, F: 90 } } };
+function benchOf(it, a, v){
+  const t = BENCH.items[it.code]?.[a.sex]; if (t === undefined || v === undefined || v === null) return null;
+  const pct = it.direction === 'lower' ? t / v * 100 : v / t * 100;
+  return { t, pct: Math.min(100, Math.round(pct)), ok: it.direction === 'lower' ? v <= t : v >= t };
+}
+
+// ---- 左右對稱分級（曼齡 asymScale）：差異 % ----
+const SYM_ZONES = [[5, '優秀', 'lv4'], [10, '良好', 'lv3'], [15, '注意', 'lv2'], [Infinity, '失衡', 'lv1']];
+const symZone = d => SYM_ZONES.find(z => d < z[0]);
+
+// ---- 標準與依據（「檢測項目與套組」頁會列出；之後依文獻校正就改這裡） ----
+const SOURCES = [
+  { what: '比較標準順序：台灣常模 → 其他公開標準 → 本場同學制選手（滿 5 人）→ 歷年同學制選手（本場不到 5 人時，報告註明）→ 暫定基準（3–4 人，報告標「暫定」）', src: '平台設定', note: '' },
+  { what: '握力（左右手、持劍手、非持劍手）：台灣 6–22 歲男女逐歲常模，平均 ± 標準差（磅換算公斤）。持劍手對右手常模、非持劍手對左手常模', src: '張顯洋（2002）。台灣青少年學生手握力及指捏力常模的建立與研究。慈濟醫學，14(4)，241–252，表 1', note: '1993–1995 年北、中南部學生約 4,800 人；資料較舊，現代兒童可能不同，累積自己的資料後可對照' },
+  { what: '立定跳遠：台灣 7–23 歲男女百分等級常模（P5–P95），依百分位給評等', src: '教育部中小學學生體適能常模（立定跳遠）', note: '計畫表目前未列立定跳遠；項目庫已可勾選使用' },
+  { what: '體脂肪率參考區間：男 15–20% 一般範圍（低年級 > 22%、中高年級 > 25% 偏高）；女 18–23% 一般範圍（高年級到 26%，低年級 > 25%、中高年級 > 28% 偏高）。腰圍身高比 < 0.5 一般範圍', src: '國小體脂「三指標交叉判別」整理資料（使用者提供，無原始出處）', note: '當參考區間，不是常模；InBody 需用兒童模式；與 BMI 一起看' },
+  { what: 'BMI：依年齡（每半歲）、性別對照過輕、正常範圍、過重、肥胖；選手版用溫和說法。與體脂肪率、腰圍身高比一起看（三指標交叉判別）', src: '衛福部兒童及青少年生長身體質量指數（BMI）建議值（102 年 6 月 11 日公布；陳偉德、張美惠 2010）', note: '7–18 歲曲線依 1997 年台閩地區中小學體適能資料；滿 18 歲改用成人標準（18.5 ≤ BMI < 24 正常、24–27 過重、≥ 27 肥胖）' },
+  { what: 'CMJ 跳躍高度：本團體常模（平均 ±1SD），看落在團體的哪個位置', src: '平台設定', note: '找到可信的台灣兒童資料前不用公開標準' },
+  { what: '每項記錄多次試測：握力左右各 2 次取最高；5-10-5 每方向 2 次、10 m 衝刺 3 次取最快；CMJ 直接輸入測力板上最佳那一跳（滯空時間、跳躍高度、mRSI、峰值功率），相對功率 = 峰值功率 ÷ 體重。複測變化小於孩子自己的試測起伏（最好 − 最差）= 正常波動', src: '檢測計畫表：複測怎麼看', note: '' },
+  { what: '檢測項目、執行順序與標準化流程', src: '國小擊劍選手運動科學檢測計畫表（謝卉榆）；順序依 NSCA 原則', note: '以後檢測以此為主' },
+  { what: '比較標準：報告和本場一起受測的同專項選手比（平均 ±1 個標準差）；國小、國中、高中各自一組，不分低中高年級；滿 5 人才計算；本場同學制不到 5 人時，改和歷年累積的同學制選手比（報告會註明）；有公開標準的項目一律先用公開標準。歷年累積常模（每人只算最近一次）只在後台顯示', src: '檢測計畫表：報告與後續追蹤', note: '建立自己的常模，人數越多越穩定' },
+  { what: 'SMMI = InBody 報告的 SMI（四肢骨骼肌量 ÷ 身高²），直接輸入', src: 'InBody；檢測計畫表', note: 'AWGS 肌少症切點（男 7.0、女 5.7 kg/m²）為成人標準，不用於兒童，以本團體常模比較' },
+  { what: 'SMMI 迴歸帶狀圖：迴歸線由本團體數據建立', src: '檢測計畫表：報告呈現方式', note: '' },
+  { what: '5-10-5 敏捷採公尺版：中線起跑，5 m → 反向 10 m → 回中線（全程 20 m）；向右、向左起跑各 2 次，各取最佳；左右最佳秒差 = 兩側最佳時間相減', src: '檢測計畫表', note: '與文獻常用的碼版（5／10 碼，全程 20 碼≈18.3 m）不同，數據不和文獻直接比較' },
+  { what: 'COD deficit = 5-10-5 最佳時間 − 10 m 衝刺時間', src: '檢測計畫表', note: '文獻以相同距離的直線衝刺相減；本平台不加測 20 m，COD deficit 只做團體內比較與個人追蹤' },
+  { what: 'Moti 指數分級：體態、核心 0–33 維持、34–66 警惕；平衡失衡指數 0–30 維持、31–60 警惕', src: 'Moti Physio 分級', note: '描述性觀察，不做診斷' },
+  { what: 'Moti 單腳平衡：前後／左右重心移動 < 40 mm 維持、40–100 mm 警惕、> 100 mm 危險；維持時間滿 10 秒為維持。右腳／左腳單腳平衡 = 該腳站立時前後＋左右移動', src: 'Moti Physio 平衡能力分析報告', note: '依慣用前腳對應擊劍的前腳、後腳；低年級平衡不穩屬正常發育' },
+  { what: '左右差異分級：< 5% 優秀、< 10% 良好、< 15% 注意、≥ 15% 失衡', src: '沿用曼齡評估系統', note: '待文獻校正' },
+  { what: '有意義變化門檻（成長追蹤）', src: '沿用曼齡評估系統', note: '計畫表建議改用每次 2–3 次試測的起伏判斷，日後可改為記錄每次試測' },
+  { what: '綜合分數（預設關閉）', src: '沿用曼齡評估系統面向與權重；劍種權重依蔣來福、沈易利（2009）', note: '專項設定可開啟' },
+  { what: '兒童 SMI 參考：無單一標準，依同齡同性別百分位判讀；亞洲兒童研究中位數約 6–9 歲 5.5–6.0、男童 10→15 歲 5.45→7.24、女童 10 歲 4.92→13–15 歲 5.45–5.8 kg/m²', src: 'PubMed 38623009；PLOS ONE (2016) doi:10.1371/journal.pone.0153383（經整理）', note: '只有中位數、兩來源數字不一致、非台灣樣本：僅作背景，不當評等標準；10 歲後男女差距拉大 → 可改用「分性別」常模' },
+  { what: '參考文獻（背景，未直接當標準）', src: '蔣來福、沈易利（2009）大專體育 105；Turner et al. (2013) Strength Cond J 35(1)；British Fencing (2014) Cadet/Junior fitness pre-requisites', note: '' },
+];
+
+// ---- 比較基準：自己的常模（同專項）——國小、國中、高中各自一組（滿 5 人；3–4 人暫定） ----
+const NC = {};
+const BANDS = [[1, 2, '低年級'], [3, 4, '中年級'], [5, 6, '高年級'], [7, 9, '國中'], [10, 12, '高中']];
+const SCHOOLS = [[1, 6, '國小'], [7, 9, '國中'], [10, 12, '高中']];
+const BAND_MIN = 10;
+const bandOfGrade = g => BANDS.find(b => g >= b[0] && g <= b[1]);
+const schoolOfGrade = g => SCHOOLS.find(b => g >= b[0] && g <= b[1]);
+const sportOf = (sess, a) => S.batteries.find(b => b.id === sess?.battery_id)?.sport || a?.sport || null;
+// sid = 場次：報告只和這場受測的人比；不帶 sid = 歷年累積常模（後台看）
+async function getNorm2(item, gmin, gmax, sex, sport, pmin = 5, sid = null){
+  const k = `n2|${item}|${gmin}|${gmax}|${sex || ''}|${sport || ''}|${pmin}|${sid || ''}`;
+  if (!(k in NC)) NC[k] = (await q(sb.rpc('get_norm2', { p_item: item, p_gmin: gmin, p_gmax: gmax, p_sex: sex || null, p_sport: sport || null, p_min: pmin, p_session: sid })))?.[0] || null;
+  return NC[k];
+}
+async function getReg2(x, y, gmin, gmax, sport, sid = null){
+  const k = `r2|${x}|${y}|${gmin}|${gmax}|${sport || ''}|${sid || ''}`;
+  if (!(k in NC)) NC[k] = (await q(sb.rpc('get_regression2', { p_x: x, p_y: y, p_gmin: gmin, p_gmax: gmax, p_sport: sport || null, p_session: sid })))?.[0] || null;
+  return NC[k];
+}
+// 這個年級在這個項目上和誰比：同學制（國小／國中／高中）
+async function scopeFor(code, grade, sport, sex = null, sid = null){
+  const bd = bandOfGrade(grade), sc = schoolOfGrade(grade);
+  if (!bd) return null;
+  // 不分低／中／高年級：國小、國中、高中各自一組
+  const base = { gmin: sc[0], gmax: sc[1], name: sc[2] };
+  const ns = await getNorm2(code, sc[0], sc[1], sex, sport, 5, sid);
+  if (ns) return { ...base, norm: ns };
+  if (sid){
+    // 這場同學制不到 5 人 → 改和歷年累積的同學制選手比（每人算最近一次）
+    const nh = await getNorm2(code, sc[0], sc[1], sex, sport, 5, null);
+    if (nh) return { ...base, norm: nh, hist: true };
+  }
+  // 歷年也不到 5 人：3 人以上先當暫定基準，報告標「暫定」
+  const nps = await getNorm2(code, sc[0], sc[1], sex, sport, PROV_MIN, sid);
+  if (nps) return { ...base, norm: nps, provisional: true };
+  const nph = sid ? await getNorm2(code, sc[0], sc[1], sex, sport, PROV_MIN, null) : null;
+  return { ...base, norm: nph, provisional: !!nph, hist: !!nph };
+}
+const PROV_MIN = 3;
+// 公開標準：平台項目 → 公開標準表（PUB，依年齡層、性別）
+const PUB_MAP = { gripR: 'hgs', gripL: 'hgs', gripDom: 'hgs', gripNon: 'hgs', hgs: 'hgs', broadJump: 'broadJump' };   // 體脂改用參考區間；CMJ 用本團體常模
+// 專項設定裡每個項目的比較標準
+const STD_OPTS = { pub: '公開標準（依年齡、性別），沒有再用本團體', group: '本團體常模（平均 ±1SD）', group_sex: '本團體常模（分性別）', moti: 'Moti 設備分級', sym: '左右差異分級', ref: '參考區間（固定切點）', tw_bmi: '衛福部兒童 BMI 建議值', none: '只記錄，不比較', custom: '自訂（寫在說明）' };
+const DEFAULT_STD = c => c === 'bmi' ? 'tw_bmi' : REF_CUT[c] ? 'ref' : PUB_MAP[c] ? 'pub' : MOTI_SCORE.includes(c) || /^bal[RL](ap|ml|t)$/.test(c) ? 'moti' : /Asym$/.test(c) ? 'sym' : 'group';
+const bitemOf = (sess, c) => S.bitems.find(b => b.battery_id === sess?.battery_id && b.item_code === c);
+const stdOf = (sess, c) => bitemOf(sess, c)?.std || DEFAULT_STD(c);
+const batSettings = sess => S.batteries.find(b => b.id === sess?.battery_id)?.settings || {};
+async function refFor(it, a, part, sess, sexSplit){
+  if (!it) return null;
+  const std = stdOf(sess, it.code);
+  if (std === 'none' || std === 'custom') return null;
+  if (std === 'moti') return FIXED[it.code] ? { mean: FIXED[it.code][0], sd: FIXED[it.code][1], src: 'moti', label: 'Moti 標準' } : { src: 'moti', label: 'Moti 標準' };
+  if (std === 'sym') return { src: 'sym', label: '左右差異分級' };
+  if (std === 'tw_bmi') return { src: 'tw', label: '衛福部兒童 BMI 建議值', sex: a.sex, age: halfAge(a.birth_date, sess.test_date) };
+  if (std === 'pub'){   // 有公開標準就用公開標準
+    const age = ageAt(a.birth_date, sess.test_date);
+    const tw = twRef(it.code, a, age); if (tw) return tw;          // 台灣常模優先
+    const p = age != null && a.sex && PUB[PUB_MAP[it.code] || it.code]?.[a.sex]?.[bandOf(age)];
+    if (p) return { mean: p[0], sd: p[1], src: 'pub', label: `公開標準（${BAND_LABEL[bandOf(age)]}${SEX[a.sex]}）` };
+  }
+  if (std === 'ref' && refCut(it.code, a.sex, part?.grade || 6)){   // 固定參考區間判讀；有團體資料時另外算位置（雷達圖用）
+    const base = { src: 'ref', label: REF_LABEL[it.code] || '參考區間', sex: a.sex, grade: part?.grade };
+    if (!part?.grade) return base;
+    const sp = await scopeFor(it.code, part.grade, sportOf(sess, a), null, sess?.id), n = sp?.norm;
+    return n && +n.sd > 0 ? { ...base, mean: +n.mean, sd: +n.sd, provisional: !!sp.provisional, n: n.n } : base;
+  }
+  if (!part?.grade) return null;
+  if (std === 'group_sex' && a.sex) sexSplit = true;   // 例：SMMI 10 歲後男女差距拉大
+  const sp = await scopeFor(it.code, part.grade, sportOf(sess, a), sexSplit ? a.sex : null, sess?.id);
+  const n = sp?.norm;
+  if (n && +n.sd > 0) return { mean: +n.mean, sd: +n.sd, src: 'group', provisional: !!sp.provisional,
+    label: `${sp.provisional ? '暫定：' : ''}${sp.hist ? '歷年' : ''}${sp.name}${sexSplit ? SEX[a.sex] + '生' : ''}（${n.n} 人）`, n: n.n, hist: !!sp.hist };
+  return null;
+}
+// z 分數一律換成「越大越好」
+function zOf(it, v, r){ if (r?.toZ && v !== null && v !== undefined && v !== '') return r.toZ(+v); if (!r || !(r.sd > 0) || v === null || v === undefined || v === '') return null; const z = (v - r.mean) / r.sd; return it.direction === 'lower' ? -z : z; }   // 不分好壞的項目（身高）也算位置，但不給評等
+const MOTI_CUT = { motiRisk: [33, 66], coreIdx: [33, 66], balIdx: [30, 60], balRap: [39.9, 100], balRml: [39.9, 100], balLap: [39.9, 100], balLml: [39.9, 100] };   // Moti：重心移動 < 40 mm 維持、40–100 警惕、> 100 危險
+const MOTI_TIME = ['balRt', 'balLt'];   // Moti：單腳站立滿 10 秒 = 維持
+// Moti 指數的目標 = Moti「維持」上限；其他 = 平均 ±1SD
+const targetOf = (it, r) => MOTI_TIME.includes(it.code) && r?.src === 'moti' ? 10 : MOTI_CUT[it.code] && r?.src === 'moti' ? Math.ceil(MOTI_CUT[it.code][0]) : r?.src === 'sym' ? 10 : !r?.sd || it.direction === 'none' ? null : (it.direction === 'lower' ? r.mean - r.sd : r.mean + r.sd);
+// 評等：Moti 指數用 Moti 自己的分級，其他用 z 分數
+// 位置描述（體組成、身高這類「發育」項目用，不給好壞評等）
+const rawZ = (it, z) => z === null || z === undefined ? z : it.direction === 'lower' ? -z : z;   // 換回「數值越大越高」的方向，描述位置用
+const posText = z => z === null || z === undefined ? '' : z > 1 ? '高於團體平均' : z < -1 ? '低於團體平均' : '接近團體平均';
+function levelFor(it, v, z, r){
+  if (v === null || v === undefined) return '';
+  if (r?.src === 'sym'){ const zz = symZone(v); return `<span class="lv ${zz[2]}">${zz[1]}</span>`; }
+  if (r?.src === 'tw') return bmiCat(it, v, r);
+  if (r?.src === 'ref') return refCat(it, v, r);
+  if (MOTI_TIME.includes(it.code)) return v >= 10 ? '<span class="lv lv4">維持</span>' : '<span class="lv lv2">警惕</span>';
+  if (it.direction === 'none' || ['fat', 'fatMass'].includes(it.code)) return z === null ? '' : `<span class="mute">${posText(rawZ(it, z))}</span>`;   // 體脂（國中以上沒有參考區間時）只描述位置，不評好壞
+  if (MOTI_CUT[it.code] && v !== null && v !== undefined){ const c = MOTI_CUT[it.code], k = v <= c[0] ? 0 : v <= c[1] ? 1 : 2; return `<span class="lv ${['lv4', 'lv2', 'lv1'][k]}">${['維持', '警惕', '危險'][k]}</span>`; }
+  return level(z);
+}
+function level(z){
+  if (z === null || z === undefined) return '';
+  if (z >= 1)  return '<span class="lv lv4">優秀</span>';
+  if (z >= 0)  return '<span class="lv lv3">中上</span>';
+  if (z >= -1) return '<span class="lv lv2">中下</span>';
+  return '<span class="lv lv1">待加強</span>';
+}
+const zCls = z => z === null || z === undefined ? '' : z >= 1 ? 'z4' : z < -1 ? 'z1' : '';
+function erf(x){ const s = x < 0 ? -1 : 1; x = Math.abs(x); const t = 1 / (1 + 0.3275911 * x); const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x); return s * y; }
+const pctOf = z => Math.max(1, Math.min(99, Math.round(50 * (1 + erf(z / Math.SQRT2)))));
+
+// ---- 綜合分數（曼齡 SCORE_DOM / SCORE_GROUPS，平台不含體態面向，權重自動重新分配） ----
+// 綜合分數的面向 = 檢測項目的「類別」；套組裡勾「計入綜合分數」的項目才算（沒勾任何項目的套組用下面的預設）
+const DOMAINS = [
+  { k: 'body', n: '身體組成', items: ['smi', 'fat'] },
+  { k: 'str',  n: '肌力',     items: ['rel', 'hgs'] },
+  { k: 'pow',  n: '爆發力',   items: ['ratio', 'cmjH'] },
+  { k: 'bal',  n: '平衡',     items: ['asym', 'balIdx'] },
+  { k: 'post', n: '體態',     items: ['motiRisk', 'coreIdx'] },
+  { k: 'spd',  n: '速度敏捷', items: ['sprint_10m', 'agility'] },
+  { k: 'skill', n: '專項能力', items: [] },
+];
+const CATEGORIES = DOMAINS.map(D => D.n);
+const domainOfCat = cat => DOMAINS.find(D => D.n === cat)?.k || 'skill';
+const MOTI_SCORE = ['motiRisk', 'coreIdx', 'balIdx'];   // 曼齡：Moti 指數的分數 = 100 − 指數
+const SCORE_GROUPS = [
+  { to: 18,  n: '兒童青少年', w: { body: 15, str: 20, pow: 30, bal: 15, post: 20, spd: 20, skill: 20 } },
+  { to: 40,  n: '青壯年',     w: { body: 25, str: 25, pow: 20, bal: 10, post: 20, spd: 20, skill: 20 } },
+  { to: 60,  n: '中年',       w: { body: 25, str: 25, pow: 15, bal: 15, post: 20, spd: 20, skill: 15 } },
+  { to: 999, n: '銀髮族',     w: { body: 20, str: 25, pow: 10, bal: 30, post: 15, spd: 15, skill: 10 } },
+];
+// 平台每個項目都換成百分位（平均 = 50），所以階段門檻以 50 為中心：優秀 ≥75、良好 ≥60、一般 ≥40、待加強 ≥25
+const STAGE_CUT = [75, 60, 40, 25];
+const STAGES = ['優秀', '良好', '一般', '待加強', '需改善'];
+const scoreGroupOf = age => SCORE_GROUPS.find(g => (age ?? 10) < g.to);
+// zs：{ code: z }；回傳 { total, dom:{k:分數}, stage, si, g }
+// 這個套組哪些項目計入、各屬哪個面向
+function scoreItemsOf(batteryId){
+  const picked = S.bitems.filter(b => b.battery_id === batteryId && b.in_score).map(b => itemOf(b.item_code)).filter(Boolean);
+  if (!picked.length) return Object.fromEntries(DOMAINS.map(D => [D.k, D.items]));
+  const m = Object.fromEntries(DOMAINS.map(D => [D.k, []]));
+  picked.forEach(it => m[it.code === 'balIdx' ? 'bal' : domainOfCat(it.category)].push(it.code));
+  return m;
+}
+function compositeScore(zs, age, vals = {}, batteryId = null, weapon = null){
+  const g = weapon && WEAPON_W[weapon] ? { n: WEAPONS[weapon], w: WEAPON_W[weapon] } : scoreGroupOf(age), dom = {}, map = scoreItemsOf(batteryId); let tw = 0, sum = 0;
+  DOMAINS.forEach(D => {
+    const arr = (map[D.k] || []).map(c => MOTI_SCORE.includes(c) ? (vals[c] === undefined ? null : Math.max(0, Math.min(100, 100 - vals[c])))
+                                                      : (zs[c] === null || zs[c] === undefined ? null : pctOf(zs[c]))).filter(x => x !== null);
+    if (!arr.length){ dom[D.k] = null; return; }
+    dom[D.k] = Math.round(mean(arr)); tw += g.w[D.k] ?? 15; sum += dom[D.k] * (g.w[D.k] ?? 15);
+  });
+  if (Object.values(dom).filter(v => v !== null).length < 2) return null;
+  const total = Math.round(sum / tw); let si = 0; while (si < STAGE_CUT.length && total < STAGE_CUT[si]) si++;
+  return { total, dom, stage: STAGES[si], si, g };
+}
+const scoreTone = v => v >= STAGE_CUT[0] ? 'lv4' : v >= STAGE_CUT[1] ? 'lv3' : v >= STAGE_CUT[2] ? 'lv2' : 'lv1';
+
+// ---- 有意義變化門檻（曼齡 CMP thr；"5%" = 上次數值的 5%） ----
+const THR = { balRs: '15%', balLs: '15%', fatMass: 0.5, waist: 1, whtr: 0.02, gripR1: 2.5, gripR2: 2.5, gripL1: 2.5, gripL2: 2.5, cmjH1: 2, cmjH2: 2, cmjH3: 2, spr1: 0.05, spr2: 0.05, spr3: 0.05, sprint_10m: 0.05, agiR1: 0.1, agiR2: 0.1, agiL1: 0.1, agiL2: 0.1, agiDiff: 0.1, balRap: '20%', balRml: '20%', balLap: '20%', balLml: '20%', balRt: 1, balLt: 1, agiL: 0.1, agiR: 0.1, agi: 0.1, agiAsym: 5, balAsym: 5, codDef: 0.1, cmjRel: '6%', gripDom: 2.5, gripNon: 2.5, smmi: 0.2, bmi: 0.5, balFront: '15%', balBack: '15%', broadJump: 5, agility7557: 0.2, rla: 2, plankR: '15%', plankL: '15%', plank: '15%', plankAsym: 5, thighR: 1, thighL: 1, thighAsym: 3, gripAsym: 3, legAsym: 3, motiRisk: 5, coreIdx: 5, balIdx: 5, height: 0.5, weight: 1, fat: 1, visceral: 1, smi: 0.2, smm: 0.5, legR: 0.3, legL: 0.3, gripR: 2.5, gripL: 2.5, hgs: 2.5,
+  pf: '5%', rel: '5%', f100: '5%', f200: '5%', ratio: 5, asym: 5, pfLp: 5, cmjH: 2, cmjFt: 0.02, cmjFt1: 0.02, cmjFt2: 0.02, cmjFt3: 0.02, cmjPow1: '6%', cmjPow2: '6%', cmjPow3: '6%', cmjPow: '6%', cmjRel: '6%', cmjRsi: 0.03, cmjLp: 5, cmjAsym: 5,
+  sjH: 2, eur: 0.05, balL: '15%', balR: '15%', balEC: '15%', sprint_10m: 0.05, agility: '3%' };
+// 試測起伏：同一次檢測裡幾次試測的「最好 − 最差」。複測變化在起伏範圍內 = 正常波動（檢測計畫表）
+const TRIAL_OF = Object.fromEntries(TRIALS.map(t => [t[0], t[1]]));
+function trialNoise(code, a, vs){
+  const dR = domSide(a) === 'R';
+  const src = code === 'gripDom' ? (dR ? 'gripR' : 'gripL') : code === 'gripNon' ? (dR ? 'gripL' : 'gripR') : code;
+  const ks = code === 'agi' ? [...TRIAL_OF.agiR, ...TRIAL_OF.agiL] : TRIAL_OF[src];
+  if (!ks) return null;
+  const rng = vs.map(v => { const t = ks.filter(k => v?.[k] !== undefined).map(k => v[k]); return t.length >= 2 ? Math.max(...t) - Math.min(...t) : null; }).filter(x => x !== null);
+  return rng.length ? mean(rng) : null;
+}
+function changeOf(it, prev, cur, neutral = false, noise = null){
+  if (prev === null || prev === undefined || cur === null || cur === undefined) return '';
+  const t = THR[it.code] ?? '5%', thr = noise !== null && noise !== undefined ? noise : typeof t === 'string' ? Math.abs(prev) * parseFloat(t) / 100 : t;
+  const d = cur - prev, txt = (d > 0 ? '▲' : d < 0 ? '▼' : '') + fmt(Math.abs(d), it);
+  if (Math.abs(d) <= thr) return `<span class="chg mid">${Math.abs(d) < Math.pow(10, -(it.decimals ?? 1)) / 2 ? '持平' : txt}</span> <small class="mute">正常波動${noise ? `（試測起伏 ${fmt(noise, it)}）` : ''}</small>`;
+  if (it.direction === 'none' || neutral) return `<span class="chg mid">${txt}</span> <small class="mute">${d > 0 ? '明顯增加' : '明顯減少'}</small>`;
+  const good = (d > 0) === (it.direction === 'higher');
+  return `<span class="chg ${good ? 'good' : 'bad'}">${txt}</span> <small class="${good ? 'z4' : 'z1'}">${good ? '明顯進步' : '明顯退步'}</small>`;
+}
+
+// ---- 衛福部兒童及青少年生長身體質量指數（BMI）建議值（102 年 6 月 11 日公布），5–17.5 歲 ----
+// 格式：年齡（每 0.5 歲）: [過輕 BMI <, 過重 BMI ≥, 肥胖 BMI ≥]
+const TW_BMI = {
+  M: { 5: [13.3, 16.7, 17.7], 5.5: [13.4, 16.7, 18], 6: [13.5, 16.9, 18.5], 6.5: [13.6, 17.3, 19.2], 7: [13.8, 17.9, 20.3], 7.5: [14, 18.6, 21.2], 8: [14.1, 19, 21.6], 8.5: [14.2, 19.3, 22], 9: [14.3, 19.5, 22.3], 9.5: [14.4, 19.7, 22.5], 10: [14.5, 20, 22.7], 10.5: [14.6, 20.3, 22.9], 11: [14.8, 20.7, 23.2], 11.5: [15, 21, 23.5], 12: [15.2, 21.3, 23.9], 12.5: [15.4, 21.5, 24.2], 13: [15.7, 21.9, 24.5], 13.5: [16, 22.2, 24.8], 14: [16.3, 22.5, 25], 14.5: [16.6, 22.7, 25.2], 15: [16.9, 22.9, 25.4], 15.5: [17.2, 23.1, 25.5], 16: [17.4, 23.3, 25.6], 16.5: [17.6, 23.4, 25.6], 17: [17.8, 23.5, 25.6], 17.5: [18, 23.6, 25.6] },
+  F: { 5: [13.1, 17, 18.1], 5.5: [13.1, 17, 18.3], 6: [13.1, 17.2, 18.8], 6.5: [13.2, 17.5, 19.2], 7: [13.4, 17.7, 19.6], 7.5: [13.7, 18, 20.3], 8: [13.8, 18.4, 20.7], 8.5: [13.9, 18.8, 21], 9: [14, 19.1, 21.3], 9.5: [14.1, 19.3, 21.6], 10: [14.3, 19.7, 22], 10.5: [14.4, 20.1, 22.3], 11: [14.7, 20.5, 22.7], 11.5: [14.9, 20.9, 23.1], 12: [15.2, 21.3, 23.5], 12.5: [15.4, 21.6, 23.9], 13: [15.7, 21.9, 24.3], 13.5: [16, 22.2, 24.6], 14: [16.3, 22.5, 24.9], 14.5: [16.5, 22.7, 25.1], 15: [16.7, 22.7, 25.2], 15.5: [16.9, 22.7, 25.3], 16: [17.1, 22.7, 25.3], 16.5: [17.2, 22.7, 25.3], 17: [17.3, 22.7, 25.3], 17.5: [17.3, 22.7, 25.3] },
+};
+const halfAge = (birth, date) => { if (!birth || !date) return null; const b = new Date(birth), t = new Date(date); let m = (t.getFullYear() - b.getFullYear()) * 12 + t.getMonth() - b.getMonth(); if (t.getDate() < b.getDate()) m--; return Math.floor(m / 6) / 2; };
+const bmiCut = r => { const t = TW_BMI[r?.sex]; if (!t || r?.age == null) return null; if (r.age >= 18) return [18.5, 24, 27];   // 18 歲以上用成人標準（國健署）
+  const a = Math.min(17.5, Math.max(5, r.age)); return t[a]; };
+// 教練版用衛福部原本的用詞；選手版改溫和說法
+function bmiCat(it, v, r, soft = false){
+  const c = bmiCut(r); if (!c) return '<span class="mute">缺性別或生日，無法判讀</span>';
+  const [lo, ov, ob] = c, k = v < lo ? 0 : v < ov ? 1 : v < ob ? 2 : 3;
+  const n = soft ? ['低於正常範圍', '正常範圍', '略高於正常範圍', '高於正常範圍，建議留意'][k] : ['過輕', '正常範圍', '過重', '肥胖'][k];
+  return `<span class="lv ${['lv2', 'lv4', 'lv3', 'lv2'][k]}">${n}</span>`;
+}
+function bmiText(r){ const c = bmiCut(r); return c ? `${c[0]}–${c[1]}` : ''; }
+
+// ---- 國小體脂參考區間（三指標交叉判別的體脂率、腰圍身高比部分）：[一般範圍下限, 一般範圍上限, 偏高] ----
+// 依性別、年段；用詞保持溫和（不寫肥胖）。數字是概略經驗區間，不是常模研究
+const REF_CUT = {
+  fat:  { M: [[2, [15, 20, 22]], [6, [15, 20, 25]]], F: [[2, [18, 23, 25]], [4, [18, 23, 28]], [6, [18, 26, 28]]] },
+  whtr: { all: [[12, [0, 0.5, 0.5]]] },
+};
+const REF_LABEL = { fat: '國小參考區間（依性別、年段）', whtr: '腰圍身高比 < 0.5' };
+function refCut(code, sex, grade){
+  const t = REF_CUT[code]; if (!t) return null;
+  const rows = t.all || t[sex]; if (!rows) return null;
+  return rows.find(r => (grade || 6) <= r[0])?.[1] || null;   // 國中以上沒有參考區間 → 改用團體常模
+}
+function refText(it, r){
+  const c = refCut(it.code, r?.sex, r?.grade); if (!c) return '<span class="mute">參考區間（缺性別或年級）</span>';
+  const bd = bandOfGrade(r.grade)?.[2] || '';
+  const main = it.code === 'whtr' ? '一般範圍 < 0.5' : `一般範圍 ${c[0]}–${c[1]}%，> ${c[2]}% 偏高（${SEX[r.sex] || ''}・${bd}）`;
+  return `${main}${r.sd ? ` <span class="mute">團體 ${fmt(r.mean, it)} ± ${fmt(r.sd, it)}</span>` : ''}`;
+}
+// 報告上的比較基準只寫重點：平均 ± SD；公開標準寫來源名稱
+function refShort(it, r){
+  if (!r) return '';
+  if (r.src === 'ref'){ const c = refCut(it.code, r.sex, r.grade); return c ? (it.code === 'whtr' ? '< 0.5' : `${c[0]}–${c[1]}%`) : ''; }
+  if (r.src === 'tw') return bmiText(r);
+  if (r.src === 'pub') return r.sd ? `${fmt(r.mean, it)} ± ${fmt(r.sd, it)} <span class="mute">台灣常模</span>` : '<span class="mute">教育部常模</span>';
+  if (r.src === 'group' && r.sd) return `${fmt(r.mean, it)} ± ${fmt(r.sd, it)}${r.provisional ? ' <span class="mute">暫定</span>' : ''}`;
+  return '';
+}
+function refCat(it, v, r){
+  const c = refCut(it.code, r?.sex, r?.grade);
+  if (!c) return '<span class="mute">缺性別或年級，無法判讀</span>';
+  if (it.code === 'whtr') return v < c[1] ? '<span class="lv lv4">一般範圍</span>' : '<span class="lv lv2">偏高（≥ 0.5）</span>';
+  const k = v < c[0] ? ['低於一般範圍', 'lv2'] : v <= c[1] ? ['一般範圍', 'lv4'] : v <= c[2] ? ['略高於一般範圍', 'lv3'] : ['偏高，建議留意', 'lv2'];
+  return `<span class="lv ${k[1]}">${k[0]}</span>`;
+}
+
+// ---- 報告呈現：以最佳值為主（各次試測、左右原始值、Moti 單腳原始數字不進報告表格） ----
+const REPORT_HIDE = c => TRIAL_CODES.includes(c) || ['gripR', 'gripL', 'balR', 'balL', 'balRap', 'balRml', 'balRt', 'balLap', 'balLml', 'balLt',
+  'gripAsym', 'agiAsym', 'agiDiff', 'agiR', 'agiL', 'motiRisk', 'coreIdx', 'balIdx', 'balFront', 'balBack'].includes(c);   // 左右差異看「左右差異」區塊，Moti 指數看 Moti 區塊
+const ROW_GROUPS = [['身體發育', ['身體組成']], ['肌力與爆發力', ['肌力', '爆發力']], ['速度與敏捷', ['速度敏捷']], ['平衡與左右差異', ['平衡']], ['體態（Moti）', ['體態']]];
+const groupOf = it => ROW_GROUPS.findIndex(g => g[1].includes(it.category));
+// 依分組排序，並在每組前面插一列小標
+function groupedRows(items, row, cols){
+  const sorted = items.map((it, i) => ({ it, i, g: groupOf(it) < 0 ? 99 : groupOf(it) })).sort((a, b) => a.g - b.g || a.i - b.i);
+  let last = null;
+  return sorted.map(x => { const h = x.g !== last ? `<tr class="st"><td colspan="${cols}">${esc(ROW_GROUPS[x.g]?.[0] || '其他')}</td></tr>` : ''; last = x.g; return h + row(x.it); }).join('');
+}
+const RADAR_NOTE = '<p class="mute" style="text-align:center">灰色粗線 = 團體平均；越往外越好（時間類已換算）</p>';
+
+// ---- 場次的項目 ----
+function radarItems(sess, codes){
+  const ok = c => codes.has(c) && itemOf(c) && itemOf(c).category !== '身體組成' && !REPORT_HIDE(c) && !['sym', 'tw_bmi', 'ref', 'none', 'custom'].includes(stdOf(sess, c));
+  let c = S.bitems.filter(b => b.battery_id === sess.battery_id && b.on_radar).map(b => b.item_code).filter(ok);
+  if (c.length < 3) c = [...codes].filter(ok).slice(0, 6);
+  return c.map(itemOf);
+}
+function sessionItems(sess, codes){
+  const order = S.bitems.filter(b => b.battery_id === sess.battery_id).map(b => b.item_code);
+  const rest = [...codes].filter(c => !order.includes(c)).sort((a, b) => S.items.findIndex(i => i.code === a) - S.items.findIndex(i => i.code === b));
+  return [...order.filter(c => codes.has(c)), ...rest].map(itemOf).filter(Boolean);
+}
+const REG_X = 'smmi', REG_Y = ['gripDom', 'cmjRel'];   // 計畫表：SMMI 對握力、下肢爆發力
+
+// ---- Moti 體態（字典移植自曼齡；平台不存照片） ----
+const MOTI_LV = ['維持', '警惕', '危險'];
+const MOTI8 = [
+  { k: 'lord', label: '腰椎前凸' }, { k: 'kypho', label: '胸椎後凸' },
+  { k: 'pelvAP', label: '骨盆', dirs: [['ppt', '後傾'], ['apt', '前傾']] }, { k: 'round', label: '圓肩' },
+  { k: 'shoulder', label: '肩膀高度差', side: ['左肩較高', '右肩較高'] }, { k: 'pelvis', label: '骨盆傾斜', side: ['左側較高', '右側較高'] },
+  { k: 'knee', label: '膝關節', dirs: [['kneeFlex', '屈曲'], ['hyper', '過伸']] }, { k: 'scol', label: '脊椎側彎' },
+];
+const POSTURE = {
+  lord: { what: '腰椎弧度較大，常見腹部與臀部較少出力、髖部前側較緊的狀況，可能增加腰部負擔。', plan: '核心與臀部訓練（死蟲式、臀橋），搭配髖部前側伸展。', home: '每天臀橋 10 下 × 2 組，抬起時腹部與臀部一起出力。' },
+  kypho: { what: '上背弧度較彎，頭和肩膀容易跟著往前，可能影響站姿與平衡。', plan: '胸椎伸展與背部肌力訓練，搭配呼吸練習。', home: '睡前把浴巾捲起來橫放在上背下方，躺著放鬆 3 分鐘。' },
+  apt: { what: '骨盆往前傾、腰椎弧度較大，常見臀部與腹部較少出力、大腿前側較緊的狀況。', plan: '臀橋、死蟲式等臀部與核心訓練，搭配髖部前側伸展。', home: '每天臀橋 10 下 × 2 組，抬起時屁股夾緊停 2 秒。' },
+  ppt: { what: '骨盆往後傾、腰椎較平，常見於久坐或大腿後側較緊的人，彎腰時腰部負擔可能較大。', plan: '大腿後側伸展與髖關節屈伸（早安式）練習。', home: '坐著時坐在屁股的骨頭上、腰背微挺，不要整個人陷進沙發。' },
+  round: { what: '肩膀往前捲，常見胸前肌肉較緊、上背肌肉較弱的狀況，可能影響手臂上舉。', plan: '胸部伸展，加上肩胛後收訓練（彈力帶划船、Y 字上舉）。', home: '每坐 30 分鐘起身一次，雙手在背後交握、胸口打開停 15 秒。' },
+  shoulder: { what: '兩側肩膀高度不同，可能與慣用手、背包習慣或兩側肌肉使用不平均有關。', plan: '較高側肩頸放鬆，上半身改做單手訓練，讓左右平均。', home: '包包兩肩輪流背，或改用雙肩後背包。' },
+  pelvis: { what: '兩側骨盆高度不同，走路時兩腳的受力可能不平均。', plan: '加強骨盆兩側的穩定肌（臀中肌），以單側動作為主。', home: '側躺抬腿 10 下 × 2 組，兩邊都做。' },
+  kneeFlex: { what: '站立時膝蓋微彎、無法完全打直，常見大腿前側無力或大腿前後肌力不平衡。', plan: '大腿前側與臀部肌力訓練，搭配大腿後側伸展。', home: '坐著把一隻腳伸直抬起停 5 秒，每邊 10 下。' },
+  hyper: { what: '站立時膝蓋往後鎖住，重量較多由關節承擔，而不是由肌肉支撐。', plan: '大腿後側與小腿肌力訓練，練習站立時膝蓋微彎。', home: '排隊或刷牙時，提醒自己膝蓋放鬆、不要鎖死。' },
+  scol: { what: '從背面看，脊椎有往側邊偏的傾向。這只是姿勢檢測的觀察，是否為脊椎側彎需由醫師以 X 光確認。', plan: '以左右對稱的核心與背部訓練為主；明顯者建議先就醫評估。', home: '避免長時間側坐，或總是翹同一隻腳。', refer: 1 },
+};
+// 一項體態判讀的文字（含方向／左右）與對應字典 key
+function motiDesc(m, e){
+  if (!e) return null;
+  const dk = m.dirs ? (e.dir || m.dirs[0][0]) : m.k;
+  const dl = m.dirs ? m.dirs.find(d => d[0] === dk)?.[1] : '';
+  return { key: dk, text: m.label + (dl ? dl : '') + (m.side && e.side ? `（${e.side}）` : ''), lv: e.lv || 0 };
+}
+const MOTI_IDX = [{ c: 'motiRisk', n: '體態失衡風險指數', cut: [33, 66] }, { c: 'coreIdx', n: '核心功能失衡指數', cut: [33, 66] }, { c: 'balIdx', n: '平衡能力失衡指數', cut: [30, 60] }];
+const motiZone = (v, cut) => v <= cut[0] ? 0 : v <= cut[1] ? 1 : 2;
+const MOTI_TONE = ['lv4', 'lv2', 'lv1'];
+
+// ---- 左右／前後腳差異（擊劍為單邊運動） ----
+function symRows(v, a){
+  const rows = [], dR = domSide(a) === 'R';
+  const ok = x => x !== undefined && x !== null && !isNaN(x);
+  const add = (k, n, an, av, bn, bv, u, lower) => {
+    if (!ok(av) || !ok(bv) || Math.max(av, bv) <= 0) return;
+    const d = v[k] ?? Math.abs(av - bv) / Math.max(av, bv) * 100;
+    const better = av === bv ? '相同' : (lower ? (av < bv ? an : bn) : (av > bv ? an : bn));
+    rows.push({ k, n, an, av, bn, bv, u, d, better, lower });
+  };
+  add('gripAsym', '握力', '持劍手', v.gripDom ?? v[dR ? 'gripR' : 'gripL'], '非持劍手', v.gripNon ?? v[dR ? 'gripL' : 'gripR'], 'kg', false);
+  add('agiAsym', '5-10-5 敏捷', '向右起跑', v.agiR, '向左起跑', v.agiL, 's', true);
+  add('balAsym', '單腳平衡', '右腳', v.balRs, '左腳', v.balLs, '', true);
+  add('legAsym', '腿部肌肉量', '右', v.legR, '左', v.legL, 'kg', false);
+  add('cmjAsym', 'CMJ 出力', '右', ok(v.cmjLp) ? 100 - v.cmjLp : undefined, '左', v.cmjLp, '%', false);
+  return rows;
+}
+// 一列差異的建議文字
+function symAdvice(x){
+  if (x.d < 10) return null;
+  const weak = x.better === x.an ? x.bn : x.an;
+  if (x.k === 'gripAsym') return weak === '非持劍手' ? '非持劍手明顯較弱：加入非持劍側的單側訓練（弱側先做、可多做一組），讓兩側平衡發展。' : '持劍手反而較弱，和一般擊劍選手的型態不同，建議觀察是否有疼痛或代償。';
+  if (x.k === 'agiAsym') return `「${weak}」變向較慢：多練習該方向的起動與變向步法。`;
+  if (x.k === 'balAsym') return `${weak}的單腳平衡較差：加強${weak}的單腳站立與落地穩定練習。`;
+  return `${x.n}左右差異較大：加強較弱側的單側訓練。`;
+}
+function symCard(a, p, v, pv){
+  const rows = symRows(v, a), prows = Object.fromEntries(symRows(pv || {}, a).map(x => [x.k, x]));
+  if (!rows.length) return '';
+  const adv = rows.map(symAdvice).filter(Boolean);
+  return `<div class="card"><h2>左右差異</h2>
+    <p class="mute">擊劍是單邊運動，長期以持劍側攻防，容易造成兩側不平衡（${esc(a.name)}：持劍${domSide(a) === 'L' ? '左' : '右'}手）。</p>
+    <div style="overflow-x:auto"><table><thead><tr><th>指標</th><th>兩側數值</th><th>差異</th><th>較好的一側</th><th>分級</th>${pv ? '<th>與上次比較</th>' : ''}</tr></thead><tbody>
+    ${rows.map(x => { const z = symZone(x.d), it = itemOf(x.k) || { code: x.k, decimals: 1, direction: 'lower' };
+      return `<tr><td>${x.n}</td><td>${x.an} ${fmt(x.av, { decimals: x.u === 's' ? 2 : 1 })}｜${x.bn} ${fmt(x.bv, { decimals: x.u === 's' ? 2 : 1 })} <span class="mute">${x.u}</span></td>
+        <td><b>${fmt(x.d, { decimals: 1 })}%</b>${x.u === 's' ? ` <span class="mute">（差 ${fmt(Math.abs(x.av - x.bv), { decimals: 2 })} s）</span>` : ''}</td><td>${x.better}</td><td><span class="lv ${z[2]}">${z[1]}</span></td>
+        ${pv ? `<td>${prows[x.k] ? changeOf(it, prows[x.k].d, x.d) : ''}</td>` : ''}</tr>`; }).join('')}
+    </tbody></table></div>
+    <p class="mute">差異 =（兩側差距）÷ 較大的一側。&lt; 5% 優秀、&lt; 10% 良好、&lt; 15% 注意、≥ 15% 失衡。</p>
+    ${adv.length ? `<div class="pfind"><b>建議</b>${adv.map(t => `<p>${esc(t)}</p>`).join('')}</div>` : '<p>兩側差異都在良好範圍內。</p>'}</div>`;
+}
+function symGroupCard(A){
+  const keys = ['gripAsym', 'agiAsym', 'balAsym', 'legAsym', 'cmjAsym'];
+  const metrics = keys.map(k => { const per = A.map(x => ({ x, r: symRows(x.v, x.a).find(r => r.k === k) })).filter(y => y.r); return { k, n: per[0]?.r.n, per }; }).filter(m => m.per.length);
+  if (!metrics.length) return '';
+  return `<div class="card"><h2>左右差異</h2><p class="mute">差異 ≥ 10% 的選手建議加強較弱側的單側訓練。</p>
+    <div style="overflow-x:auto"><table><thead><tr><th>指標</th><th>平均差異</th>${SYM_ZONES.map(z => `<th>${z[1]}</th>`).join('')}<th>差異 ≥ 10% 的選手</th></tr></thead><tbody>
+    ${metrics.map(m => { const ds = m.per.map(y => y.r.d), hi = m.per.filter(y => y.r.d >= 10).sort((a, b) => b.r.d - a.r.d);
+      return `<tr><td>${m.n}</td><td>${fmt(mean(ds), { decimals: 1 })}%</td>${SYM_ZONES.map(z => `<td>${ds.filter(d => symZone(d) === z).length} 人</td>`).join('')}
+        <td>${hi.map(y => `<a class="lnk" data-go="${y.x.a.id}">${esc(y.x.a.name)}</a> <span class="mute">${fmt(y.r.d, { decimals: 0 })}%・${y.r.better === y.r.an ? y.r.bn : y.r.an}較弱</span>`).join('、') || '<span class="mute">無</span>'}</td></tr>`; }).join('')}
+    </tbody></table></div></div>`;
+}
+
+// Moti 單腳平衡表（依 Moti 平衡能力分析報告的欄位）
+function balanceTable(v, a){
+  const has = k => v[k] !== undefined;
+  if (!['balRap', 'balRml', 'balRt', 'balLap', 'balLml', 'balLt'].some(has)) return '';
+  const z = (code) => { if (!has(code)) return '—'; const it = itemOf(code) || { code, decimals: 0 }; return `${fmt(v[code], it)}${it.unit ? ' ' + it.unit : ''} ${levelFor(it, v[code], null, { src: 'moti' })}`; };
+  const row = (f, n) => `<tr><td>${n}站立</td><td>${z('bal' + f + 'ap')}</td><td>${z('bal' + f + 'ml')}</td><td>${z('bal' + f + 't')}</td></tr>`;
+  return `<h3>單腳平衡</h3><div style="overflow-x:auto"><table><thead><tr><th></th><th>前後移動</th><th>左右移動</th><th>維持平衡時間</th></tr></thead><tbody>${row('R', '右腳')}${row('L', '左腳')}</tbody></table></div>
+    <p class="mute">重心移動 &lt; 40 mm 維持、40–100 mm 警惕、&gt; 100 mm 危險；維持時間滿 10 秒為維持。</p>`;
+}
+
+// 個人報告的體態卡
+function motiCard(p, v, compact = false){   // compact = 選手版：只列數值和問題，詳細說明看 Moti 寄出的完整報告
+  const idx = MOTI_IDX.filter(x => v[x.c] !== undefined);
+  const items = MOTI8.map(m => motiDesc(m, p.moti?.items?.[m.k])).filter(Boolean);
+  const balTbl = balanceTable(v, S.athletes.find(a => a.id === p.athlete_id));
+  if (!idx.length && !items.length && !balTbl) return '';
+  const found = items.filter(x => x.lv > 0).sort((a, b) => b.lv - a.lv);
+  return `<div class="card"><h2>體態評估（Moti）</h2>
+    ${idx.length ? `<div class="mtiles">${idx.map(x => { const z = motiZone(v[x.c], x.cut); return `<div class="mtile"><div class="mute">${x.n}</div><div class="mbig">${Math.round(v[x.c])}</div><span class="lv ${MOTI_TONE[z]}">${MOTI_LV[z]}</span></div>`; }).join('')}</div>
+      <p class="mute">指數越低越好：體態、核心 0–33 維持、34–66 警惕；平衡 0–30 維持、31–60 警惕；以上為危險。</p>` : ''}
+    ${balTbl}
+    ${items.length && compact ? (found.length ? `<h3>需要留意的體態</h3><div class="row" style="gap:8px">${found.map(x => `<span class="pchip"><b>${esc(x.text)}</b> <span class="lv ${MOTI_TONE[x.lv]}">${MOTI_LV[x.lv]}</span>${(POSTURE[x.key] || {}).refer && x.lv === 2 ? ' <span class="lv lv1">建議就醫評估</span>' : ''}</span>`).join('')}</div>`
+      : '<p>8 項體態觀察都在「維持」範圍，目前沒有明顯體態問題。</p>') : ''}
+    ${items.length && !compact ? (found.length ? `<h3>需要留意的體態</h3>${found.map(x => { const P = POSTURE[x.key] || {}; return `<div class="pfind">
+        <div><b>${esc(x.text)}</b> <span class="lv ${MOTI_TONE[x.lv]}">${MOTI_LV[x.lv]}</span>${P.refer && x.lv === 2 ? ' <span class="lv lv1">建議就醫評估</span>' : ''}</div>
+        ${P.what ? `<p>${esc(P.what)}</p><p><b>訓練方向：</b>${esc(P.plan)}</p><p><b>在家可以做：</b>${esc(P.home)}</p>` : ''}</div>`; }).join('')}`
+      : '<p>8 項體態觀察都在「維持」範圍，目前沒有明顯體態問題。</p>') : ''}
+    ${p.moti?.note ? `<p><b>檢測備註：</b>${esc(p.moti.note)}</p>` : ''}
+    <p class="mute">完整的 Moti 報告（含照片）已寄到信箱，這裡只列數值和需要留意的地方。</p></div>`;
+}
+// 團體報告：常見體態問題
+function motiGroupCard(A){
+  const withM = A.filter(x => x.p.moti?.items);
+  const idx = MOTI_IDX.map(x => ({ ...x, vs: A.map(y => y.v[x.c]).filter(v => v !== undefined) })).filter(x => x.vs.length);
+  if (!withM.length && !idx.length) return '';
+  const rows = MOTI8.map(m => {
+    const ds = withM.map(x => motiDesc(m, x.p.moti.items[m.k])).filter(Boolean);
+    const warn = ds.filter(d => d.lv === 1).length, dang = ds.filter(d => d.lv === 2).length;
+    const dirs = {}; ds.filter(d => d.lv > 0).forEach(d => dirs[d.text] = (dirs[d.text] || 0) + 1);
+    return { m, n: ds.length, warn, dang, dirs };
+  }).filter(r => r.n).sort((a, b) => (b.warn + b.dang * 2) - (a.warn + a.dang * 2));
+  return `<div class="card"><h2>體態（Moti）</h2>
+    ${idx.length ? `<div class="mtiles">${idx.map(x => { const m = mean(x.vs), z = motiZone(m, x.cut), hi = x.vs.filter(v => motiZone(v, x.cut) > 0).length;
+      return `<div class="mtile"><div class="mute">${x.n}（平均）</div><div class="mbig">${Math.round(m)}</div><span class="lv ${MOTI_TONE[z]}">${MOTI_LV[z]}</span><div class="mute" style="margin-top:4px">警惕以上 ${hi}／${x.vs.length} 人</div></div>`; }).join('')}</div>` : ''}
+    ${rows.length ? `<h3>常見體態問題</h3><table><thead><tr><th>項目</th><th>警惕</th><th>危險</th><th>主要型態</th></tr></thead><tbody>
+      ${rows.map(r => `<tr><td>${esc(r.m.label)}</td><td>${r.warn ? `<b class="z1">${r.warn}</b>` : 0} 人</td><td>${r.dang ? `<b class="z1">${r.dang}</b>` : 0} 人</td>
+        <td class="mute">${Object.entries(r.dirs).sort((a, b) => b[1] - a[1]).map(([t, n]) => `${esc(t)} ${n}`).join('、')}</td></tr>`).join('')}</tbody></table>
+      <p class="mute">共 ${withM.length} 人有體態判讀資料。</p>` : ''}</div>`;
+}
+
+// 雷達圖：中心 = −2SD，圈線 = −1、平均、+1（目標）、+2SD
+function radarSVG(labels, series){
+  const W = 480, H = 380, cx = W / 2, cy = 182, R = 115, n = labels.length;
+  if (n < 3) return '<p class="mute">雷達圖至少需要 3 個項目</p>';
+  const ang = i => (-90 + 360 * i / n) * Math.PI / 180;
+  const pt = (i, r) => [cx + Math.cos(ang(i)) * R * r, cy + Math.sin(ang(i)) * R * r];
+  const rOf = z => z === null ? 0 : Math.max(0, Math.min(1, (z + 2) / 4));
+  let s = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" font-family="inherit">`;
+  [[.25, '−1SD'], [.5, '平均'], [.75, '+1SD'], [1, '+2SD']].forEach(([r, t]) => {
+    s += `<polygon points="${labels.map((_, i) => pt(i, r).join(',')).join(' ')}" fill="none" stroke="${r === .5 ? '#94a3b8' : '#e2e8f0'}" stroke-width="${r === .5 ? 1.5 : 1}"/>`;
+    s += `<text x="${cx + 5}" y="${r === 1 ? cy - R * r + 13 : cy - R * r - 3}" font-size="11" fill="#94a3b8">${t}</text>`;
+  });
+  labels.forEach((l, i) => {
+    const [x, y] = pt(i, 1); s += `<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="#e2e8f0"/>`;
+    const [lx, ly] = pt(i, 1.17); const anc = Math.abs(lx - cx) < 10 ? 'middle' : lx > cx ? 'start' : 'end';
+    s += `<text x="${lx}" y="${ly + 6}" font-size="16" font-weight="500" text-anchor="${anc}" fill="#334155">${esc(l)}</text>`;
+  });
+  series.forEach(se => {
+    s += `<polygon points="${se.z.map((z, i) => pt(i, rOf(z)).join(',')).join(' ')}" fill="${se.color}" fill-opacity="${se.fill ?? .15}" stroke="${se.color}" stroke-width="2" ${se.dash ? 'stroke-dasharray="5 4"' : ''}/>`;
+    se.z.forEach((z, i) => { if (z !== null){ const [x, y] = pt(i, rOf(z)); s += `<circle cx="${x}" cy="${y}" r="3.5" fill="${se.color}"/>`; } });
+  });
+  let lx = 20; series.forEach(se => { s += `<rect x="${lx}" y="${H - 18}" width="14" height="4" fill="${se.color}"/><text x="${lx + 18}" y="${H - 12}" font-size="14" fill="#334155">${esc(se.name)}</text>`; lx += 34 + se.name.length * 14; });
+  return s + '</svg>';
+}
+
+// 迴歸帶狀圖：全體迴歸線 ±1 殘差 SD，點 = 選手
+function bandSVG({ title, xl, yl, reg, pts }){
+  const W = 520, H = 340, L = 56, Rm = 16, T = 44, B = 46;
+  const xs = pts.map(p => p.x), ys = pts.map(p => p.y);
+  let x0 = Math.min(...xs), x1 = Math.max(...xs); const px = (x1 - x0) * .25 || 1; x0 -= px; x1 += px;
+  const f = x => +reg.slope * x + +reg.intercept, sd = +reg.resid_sd;
+  const yv = [...ys, f(x0) - sd, f(x0) + sd, f(x1) - sd, f(x1) + sd];
+  let y0 = Math.min(...yv), y1 = Math.max(...yv); const py = (y1 - y0) * .08 || 1; y0 -= py; y1 += py;
+  const X = x => L + (x - x0) / (x1 - x0) * (W - L - Rm), Y = y => T + (1 - (y - y0) / (y1 - y0)) * (H - T - B);
+  let s = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" font-family="inherit">
+    <text x="${W / 2}" y="18" font-size="14" text-anchor="middle" fill="#1d2433" font-weight="600">${esc(title)}</text>`;
+  for (let k = 0; k <= 4; k++){
+    const yy = y0 + (y1 - y0) * k / 4, xx = x0 + (x1 - x0) * k / 4;
+    s += `<line x1="${L}" x2="${W - Rm}" y1="${Y(yy)}" y2="${Y(yy)}" stroke="#f1f5f9"/><text x="${L - 6}" y="${Y(yy) + 4}" font-size="10" text-anchor="end" fill="#64748b">${+yy.toFixed(yy > 100 ? 0 : 1)}</text>`;
+    s += `<text x="${X(xx)}" y="${H - B + 16}" font-size="10" text-anchor="middle" fill="#64748b">${+xx.toFixed(1)}</text>`;
+  }
+  s += `<polygon points="${X(x0)},${Y(f(x0) + sd)} ${X(x1)},${Y(f(x1) + sd)} ${X(x1)},${Y(f(x1) - sd)} ${X(x0)},${Y(f(x0) - sd)}" fill="#dbeafe" fill-opacity=".55"/>
+    <line x1="${X(x0)}" y1="${Y(f(x0) + sd)}" x2="${X(x1)}" y2="${Y(f(x1) + sd)}" stroke="${COL.orange}" stroke-dasharray="6 4" stroke-width="1.5"/>
+    <line x1="${X(x0)}" y1="${Y(f(x0) - sd)}" x2="${X(x1)}" y2="${Y(f(x1) - sd)}" stroke="${COL.green}" stroke-dasharray="6 4" stroke-width="1.5"/>
+    <line x1="${X(x0)}" y1="${Y(f(x0))}" x2="${X(x1)}" y2="${Y(f(x1))}" stroke="${COL.blue}" stroke-width="2.5"/>`;
+  pts.forEach(p => { s += `<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="${p.hl ? 7 : 5}" fill="${p.hl ? COL.orange : '#d97706'}" stroke="#7c2d12" stroke-width="1"/>`; });
+  // 名字不重疊：每個名字依序試點的右上、右下、左上、左下、正上、正下…，越試越遠；離點較遠時畫一條細線連回去
+  const boxes = pts.map(p => ({ x0: X(p.x) - 7, y0: Y(p.y) - 7, x1: X(p.x) + 7, y1: Y(p.y) + 7 }));
+  const hit = b => b.x0 < L || b.x1 > W - Rm + 4 || b.y0 < T - 6 || b.y1 > H - B || boxes.some(o => b.x0 < o.x1 && b.x1 > o.x0 && b.y0 < o.y1 && b.y1 > o.y0);
+  pts.filter(p => p.label).sort((a, b) => (b.hl ? 1 : 0) - (a.hl ? 1 : 0)).forEach(p => {
+    const px = X(p.x), py = Y(p.y), w = [...p.label].length * 11.5 + 2, h = 13;
+    let best = null;
+    for (const d of [1, 1.8, 2.6, 3.6, 4.8]){
+      for (const [dx, dy] of [[1, -1], [1, 1], [-1, -1], [-1, 1], [0, -1], [0, 1], [1, 0], [-1, 0]]){
+        const cx = px + dx * (8 * d) + (dx > 0 ? 0 : dx < 0 ? -w : -w / 2), cy = py + dy * (8 * d) + (dy < 0 ? -h : dy > 0 ? 0 : -h / 2);
+        const b = { x0: cx, y0: cy, x1: cx + w, y1: cy + h };
+        if (!hit(b)){ best = { b, d }; break; }
+      }
+      if (best) break;
+    }
+    if (!best){ const cx = px + 8, cy = py - 6 - h; best = { b: { x0: cx, y0: cy, x1: cx + w, y1: cy + h }, d: 1 }; }
+    boxes.push(best.b);
+    const { b } = best;
+    if (best.d > 1){ const tx = Math.max(b.x0, Math.min(px, b.x1)), ty = Math.max(b.y0, Math.min(py, b.y1)); s += `<line x1="${px}" y1="${py}" x2="${tx}" y2="${ty}" stroke="#94a3b8" stroke-width="1"/>`; }
+    s += `<text x="${b.x0 + 1}" y="${b.y1 - 2}" font-size="11" fill="#334155" ${p.hl ? 'font-weight="700"' : ''}>${esc(p.label)}</text>`;
+  });
+  s += `<text x="${(L + W - Rm) / 2}" y="${H - 8}" font-size="12" text-anchor="middle" fill="#334155">${esc(xl)}</text>
+    <text x="14" y="${(T + H - B) / 2}" font-size="12" text-anchor="middle" fill="#334155" transform="rotate(-90 14 ${(T + H - B) / 2})">${esc(yl)}</text>
+    <text x="${W / 2}" y="34" font-size="11" text-anchor="middle" fill="#64748b">全體迴歸線 y = ${(+reg.slope).toFixed(2)}x ${+reg.intercept >= 0 ? '+' : '−'} ${Math.abs(+reg.intercept).toFixed(2)}（n=${reg.n}）</text>`;
+  return s + '</svg>';
+}
+
+// 趨勢折線圖
+// 左右（兩側）同一張圖：不同顏色
+const PAIRS = [
+  { a: 'gripDom', b: 'gripNon', an: '持劍手', bn: '非持劍手', title: '握力' },
+  { a: 'agiR', b: 'agiL', an: '向右起跑', bn: '向左起跑', title: '5-10-5 左右' },
+  { a: 'balRs', b: 'balLs', an: '右腳', bn: '左腳', title: '單腳平衡' },
+];
+const pairOf = c => PAIRS.find(p => p.a === c || p.b === c);
+function lineSVG2(title, it, series){
+  const W = 300, H = 180, L = 40, R = 30, T = 40, B = 34;
+  const all = series.flatMap(s => s.pts), dates = [...new Set(all.map(p => p.d))].sort();
+  const ys = all.map(p => +p.v); let y0 = Math.min(...ys), y1 = Math.max(...ys); const pad = (y1 - y0) * .25 || Math.abs(y0) * .1 || 1; y0 -= pad; y1 += pad;
+  const X = d => dates.length === 1 ? (L + W - R) / 2 : L + dates.indexOf(d) / (dates.length - 1) * (W - L - R), Y = v => T + (1 - (v - y0) / (y1 - y0)) * (H - T - B);
+  let s = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" font-family="inherit"><text x="${L}" y="16" font-size="13" font-weight="600" fill="#1d2433">${esc(title)} <tspan fill="#64748b" font-weight="400" font-size="11">${esc(it.unit || '')}${it.direction === 'lower' && it.category !== '身體組成' ? '（越低越好）' : ''}</tspan></text>`;
+  series.forEach((sr, k) => { s += `<circle cx="${L + k * 90 + 4}" cy="29" r="4" fill="${sr.color}"/><text x="${L + k * 90 + 12}" y="33" font-size="11" fill="#1d2433">${esc(sr.name)}</text>`; });
+  // 同一天兩條線比較高的標在上方、比較低的標在下方，避免數字重疊
+  const hiAt = d => Math.max(...series.map(sr => sr.pts.find(p => p.d === d)?.v ?? -Infinity));
+  series.forEach(sr => {
+    s += `<polyline points="${sr.pts.map(p => X(p.d) + ',' + Y(p.v)).join(' ')}" fill="none" stroke="${sr.color}" stroke-width="2.5"/>`;
+    sr.pts.forEach(p => { const up = series.length === 1 || p.v >= hiAt(p.d); s += `<circle cx="${X(p.d)}" cy="${Y(p.v)}" r="4" fill="${sr.color}"/><text x="${X(p.d)}" y="${up ? Y(p.v) - 8 : Y(p.v) + 16}" font-size="11" text-anchor="middle" fill="${sr.color}">${fmt(p.v, it)}</text>`; });
+  });
+  dates.forEach(d => { s += `<text x="${X(d)}" y="${H - 12}" font-size="10" text-anchor="middle" fill="#64748b">${esc(d.slice(0, 7))}</text>`; });
+  return s + '</svg>';
+}
+function lineSVG(it, pts){
+  const W = 300, H = 170, L = 40, R = 30, T = 26, B = 34;
+  const ys = pts.map(p => +p.v); let y0 = Math.min(...ys), y1 = Math.max(...ys); const pad = (y1 - y0) * .2 || Math.abs(y0) * .1 || 1; y0 -= pad; y1 += pad;
+  const X = i => pts.length === 1 ? (L + W - R) / 2 : L + i / (pts.length - 1) * (W - L - R), Y = v => T + (1 - (v - y0) / (y1 - y0)) * (H - T - B);
+  let s = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" font-family="inherit"><text x="${L}" y="16" font-size="13" font-weight="600" fill="#1d2433">${esc(it.name)} <tspan fill="#64748b" font-weight="400" font-size="11">${esc(it.unit || '')}${it.direction === 'lower' && it.category !== '身體組成' ? '（越低越好）' : ''}</tspan></text>`;
+  s += `<polyline points="${pts.map((p, i) => X(i) + ',' + Y(p.v)).join(' ')}" fill="none" stroke="${COL.blue}" stroke-width="2.5"/>`;
+  pts.forEach((p, i) => { s += `<circle cx="${X(i)}" cy="${Y(p.v)}" r="4" fill="${COL.blue}"/><text x="${X(i)}" y="${Y(p.v) - 8}" font-size="11" text-anchor="middle" fill="#1d2433">${fmt(p.v, it)}</text><text x="${X(i)}" y="${H - 12}" font-size="10" text-anchor="middle" fill="#64748b">${esc(p.d.slice(0, 7))}</text>`; });
+  return s + '</svg>';
+}
+
+// 領域分數長條圖
+function domainBars(dom, highlight = true){
+  const ks = DOMAINS.filter(D => dom[D.k] !== null && dom[D.k] !== undefined);
+  if (!ks.length) return '';
+  const vals = ks.map(D => dom[D.k]), mx = Math.max(...vals), mn = Math.min(...vals);
+  return `<div class="dbars">${ks.map(D => { const v = dom[D.k];
+    const tag = highlight && ks.length > 1 && mx !== mn ? (v === mx ? '<b class="z4">最強</b>' : v === mn ? '<b class="z1">最需加強</b>' : '') : '';
+    return `<div class="dbar"><span class="dn">${D.n}</span><span class="dt"><i class="${scoreTone(v)}" style="width:${v}%"></i></span><span class="dv">${v}</span><span class="dtag">${tag}</span></div>`; }).join('')}</div>
+    <p class="mute">每個面向 0–100 分（同齡百分位，50 = 平均；體態 = 100 − Moti 指數）</p>`;
+}
+function scoreBadge(sc, prevSc){
+  if (!sc) return '<p class="mute">完成至少兩個面向的檢測後，會顯示綜合分數。</p>';
+  const dl = prevSc ? sc.total - prevSc.total : null;
+  return `<div class="badge"><div><div class="mute">綜合分數</div><div class="bnum ${scoreTone(sc.total)}">${sc.total}<small>/100</small></div>
+    ${dl !== null ? `<div class="mute">${dl === 0 ? '與上次持平' : '較上次 ' + (dl > 0 ? '+' : '') + dl + ' 分'}</div>` : ''}</div>
+    <div><span class="lv ${['lv4', 'lv3', 'lv2', 'lv1', 'lv1'][sc.si]}" style="font-size:15px">${sc.stage}</span><div class="mute" style="margin-top:6px">${sc.g.n}權重</div></div></div>`;
+}
+
+// 一位選手在一個場次的完整分析
+async function analyze(a, part, sess, vals, sexSplit){
+  const out = { refs: {}, z: {} };
+  for (const code of Object.keys(vals)){
+    const it = itemOf(code); if (!it) continue;
+    const r = await refFor(it, a, part, sess, sexSplit);
+    if (r?.src === 'tw'){ r.age = ageAt(a.birth_date, sess.test_date); r.sex = a.sex; }
+    out.refs[code] = r; out.z[code] = zOf(it, vals[code], r);
+  }
+  out.score = batSettings(sess).score ? compositeScore(out.z, ageAt(a.birth_date, sess.test_date), vals, sess.battery_id, a.weapon) : null;
+  return out;
+}
+
+// ---- 個人三欄總結：檢測人員填寫；沒填時由數據自動整理 ----
+const REC_BY_CAT = {
+  '爆發力': '增強式訓練（跳繩、小欄架、連續跳），提升起跳與弓步的速度。',
+  '速度敏捷': '起動與變向步法練習（擊劍前進後退、短距離衝刺、變向折返）。',
+  '肌力': '抓握與上、下肢基礎肌力訓練。',
+  '平衡': '單腳平衡與較弱側的單側訓練。',
+  '身體組成': '維持規律運動與均衡飲食，持續追蹤生長變化。',
+};
+function autoSummary(a, an, v, p, sess, parent = false){
+  const RAW = [...(parent ? ['codDef', 'cmjRsi', 'agiAsym', 'gripAsym'] : []), 'gripR', 'gripL', 'balR', 'balL', 'agiL', 'agiR', ...TRIAL_CODES, 'agiDiff'];   // 左右原始值不進總結（已有持劍／非持劍、前後腳、最佳時間）
+  const perf = Object.keys(an.z).filter(c => !RAW.includes(c)).map(c => ({ it: itemOf(c), z: an.z[c] })).filter(x => x.it && x.z !== null && x.it.direction !== 'none' && x.it.category !== '身體組成' && stdOf(sess, x.it.code).startsWith('group'))
+    .sort((x, y) => y.z - x.z);
+  const str = perf.filter(x => x.z >= 0.5).slice(0, 3).map(x => x.it.name);
+  const weak = perf.filter(x => x.z <= -0.5).reverse().slice(0, 3);
+  const sym = symRows(v, a).filter(x => x.d >= 10);
+  const moti = MOTI8.map(m => motiDesc(m, p?.moti?.items?.[m.k])).filter(x => x && x.lv > 0);
+  // 一行一點；體態合成一行
+  const dupBal = x => ['balRs', 'balLs'].includes(x.it.code) && sym.some(y => y.k === 'balAsym');   // 已寫「單腳平衡：某腳較弱」就不重複列
+  const weakTxt = [...weak.filter(x => !dupBal(x)).map(x => x.it.name), ...sym.map(x => `${x.n}：${x.better === x.an ? x.bn : x.an}較弱`), ...(moti.length ? [`體態：${moti.map(x => x.text).join('、')}`] : [])];
+  // 建議去重：意思相近的（同樣提到臀橋、單腳站立…）只留一條；有「某側較弱」的具體建議時，不再放籠統的同類建議
+  const KW = ['臀橋', '死蟲', '髖部前側', '胸', '肩', '單腳', '單側', '變向', '增強式'];
+  const kws = t => KW.filter(k => t.includes(k));
+  const cand = [...sym.map(symAdvice).filter(Boolean), ...weak.filter(x => !(x.it.category === '平衡' && sym.some(y => y.k === 'balAsym'))).map(x => REC_BY_CAT[x.it.category]).filter(Boolean), ...moti.map(x => POSTURE[x.key]?.plan).filter(Boolean)];
+  const recs = []; cand.forEach(t => { if (!recs.includes(t) && !recs.some(r => { const a = kws(r), b = kws(t); return b.length && b.filter(k => a.includes(k)).length >= Math.min(2, b.length); })) recs.push(t); });
+  return { strengths: str.join('\n') || '各項表現接近團體平均。', weaknesses: weakTxt.join('\n') || '目前沒有明顯落後的項目。', recs: recs.slice(0, 4).join('\n') || '維持目前的訓練，持續追蹤。' };
+}
+// 教練版：各次試測收在可展開的區塊
+function trialDetails(v){
+  const rows = TRIALS.map(([k, ks]) => ({ it: itemOf(k), ks: ks.filter(c => v[c] !== undefined) })).filter(x => x.it && x.ks.length);
+  if (!rows.length) return '';
+  return `<details style="margin-top:10px"><summary class="mute" style="cursor:pointer">看各次試測</summary><table style="margin-top:6px"><tbody>
+    ${rows.map(x => `<tr><td>${esc(x.it.name)} <span class="mute">${esc(x.it.unit || '')}</span></td>${x.ks.map(c => `<td>${fmt(v[c], x.it)}</td>`).join('')}<td class="mute">最佳 ${fmt(v[x.it.code], x.it)}</td></tr>`).join('')}
+    </tbody></table></details>`;
+}
+// 每一行一個點，比較好讀
+const pts = t => { const l = String(t || '').split('\n').map(x => x.trim()).filter(Boolean); return l.length ? `<ul>${l.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '<p class="mute">—</p>'; };
+function summaryCard(sm, auto, kid = false){
+  const h = kid ? ['我的強項', '可以再進步的地方', '怎麼練'] : ['優勢', '待加強', '可加強方向'];   // kid = 選手版
+  return `<div class="card"><h2>總結</h2>${auto ? '<p class="mute">由系統依數據自動整理，檢測人員尚未修訂。</p>' : ''}<div class="ana stack">
+    <div class="g"><b>${h[0]}</b>${pts(sm.strengths)}</div>
+    <div class="w"><b>${h[1]}</b>${pts(sm.weaknesses)}</div>
+    <div class="r"><b>${h[2]}</b>${pts(sm.recs)}</div></div></div>`;
+}
+
+// =====================================================================
+//  團體報告（教練、管理員）——和本場同學制（國小／國中／高中）的人比：平均 ±1SD
+// =====================================================================
+async function renderGroupReport(){
+  const sessions = S.sessions;
+  if (!sessions.length){ $('#app').innerHTML = '<div class="card mute">目前沒有可查看的檢測場次。</div>'; return; }
+  if (!sessions.find(s => s.id === S.rSession)) S.rSession = sessions[0].id;
+  const sess = sessions.find(s => s.id === S.rSession);
+  const squads = S.squads.filter(s => s.org_id === sess.org_id && S.athletes.some(a => a.squad_id === s.id));
+  $('#app').innerHTML = `
+    <div class="rep-head noprint">
+      <label>檢測場次<select id="rS">${sessions.map(s => `<option value="${s.id}" ${s.id === sess.id ? 'selected' : ''}>${esc(orgName(s.org_id))}｜${esc(s.title)}（${s.test_date}）${s.status === 'draft' ? '［草稿］' : ''}</option>`).join('')}</select></label>
+      ${squads.length > 1 ? `<label>組別<select id="rQ"><option value="">全部</option>${squads.map(s => `<option value="${s.id}" ${s.id === S.rSquad ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label>` : ''}
+      ${S.athletes.some(a => a.org_id === sess.org_id && a.weapon) ? `<label>劍種<select id="rW"><option value="">全部</option>${Object.entries(WEAPONS).map(([k, n]) => `<option value="${k}" ${k === S.rWeapon ? 'selected' : ''}>${n}</option>`).join('')}</select></label>` : ''}
+      <button class="b" onclick="window.print()">列印 / 存 PDF</button>
+    </div>
+    <div id="rBody"><div class="card mute">載入中…</div></div>`;
+  $('#rS').onchange = e => { S.rSession = e.target.value; S.rSquad = ''; S.rWeapon = ''; S.rBand = null; renderGroupReport(); };
+  if ($('#rQ')) $('#rQ').onchange = e => { S.rSquad = e.target.value; renderGroupReport(); };
+  if ($('#rW')) $('#rW').onchange = e => { S.rWeapon = e.target.value; renderGroupReport(); };
+
+  const [parts, results] = await Promise.all([
+    q(sb.from('session_participants').select('*').eq('session_id', sess.id)),
+    q(sb.from('results').select('*').eq('session_id', sess.id)),
+  ]);
+  const ath = id => S.athletes.find(a => a.id === id);
+  const P = parts.filter(p => ath(p.athlete_id) && (!S.rSquad || ath(p.athlete_id).squad_id === S.rSquad) && (!S.rWeapon || ath(p.athlete_id).weapon === S.rWeapon));
+  const valsOf = aid => Object.fromEntries(results.filter(r => r.athlete_id === aid).map(r => [r.item_code, +r.value]));
+  const codes = new Set(results.filter(r => P.some(p => p.athlete_id === r.athlete_id)).map(r => r.item_code));
+  if (!P.length || !codes.size){ $('#rBody').innerHTML = '<div class="card mute">這個場次還沒有數據。</div>'; return; }
+  const rItems = radarItems(sess, codes), allItems = sessionItems(sess, codes), showScore = !!batSettings(sess).score;
+  const sport = sportOf(sess, null);
+
+  // 依學制分段：國小、國中、高中
+  const primary = rItems[0]?.code || allItems.find(it => stdOf(sess, it.code).startsWith('group'))?.code;
+  const secs = {};
+  for (const p of P.filter(p => p.grade)){
+    const sp = primary ? await scopeFor(primary, p.grade, sport, null, sess.id) : null;
+    const key = sp ? `${sp.gmin}-${sp.gmax}` : `g${p.grade}`;
+    (secs[key] ||= { sp, list: [] }).list.push(p);
+  }
+  let html = `<div class="card rephd"><h2>${esc(orgName(sess.org_id))}${S.rSquad ? '・' + esc(squadName(S.rSquad)) : ''}${S.rWeapon ? '・' + WEAPONS[S.rWeapon] : ''}　${esc(sess.title)}</h2>
+    <p class="mute">檢測日期 ${sess.test_date}・受測 ${P.length} 人</p></div>`;
+
+  const secList = Object.entries(secs).sort((x, y) => (x[1].sp?.gmin ?? 0) - (y[1].sp?.gmin ?? 0));
+  const secName = sec => sec.sp ? sec.sp.name : '未設定年級';
+  if (!secs[S.rBand]) S.rBand = secList[0]?.[0];
+  if (secList.length > 1) html += `<div class="seg noprint" id="rBand" style="margin-bottom:12px">${secList.map(([k, sec]) => `<button data-b="${k}" class="${k === S.rBand ? 'on' : ''}">${esc(secName(sec))}（${sec.list.length} 人）</button>`).join('')}</div>`;
+  for (const [, sec] of secList.filter(([k]) => k === S.rBand)){
+    const A = await Promise.all(sec.list.map(async p => { const a = ath(p.athlete_id), v = valsOf(p.athlete_id); return { p, a, v, an: await analyze(a, p, sess, v, false) }; }));
+    const gm = c => mean(A.map(x => x.v[c]).filter(v => v !== undefined));
+    const gz = c => { const z = A.map(x => x.an.z[c]).filter(z => z !== null && z !== undefined); return z.length ? mean(z) : null; };
+    const refOf = c => A.map(x => x.an.refs[c]).find(Boolean);
+    const perf = allItems.filter(it => !REPORT_HIDE(it.code) && it.direction !== 'none' && it.category !== '身體組成' && stdOf(sess, it.code).startsWith('group')).map(it => ({ it, z: gz(it.code) })).filter(x => x.z !== null).sort((a, b) => b.z - a.z);
+    const bandNames = [...new Set(A.map(x => bandOfGrade(x.p.grade)?.[2]).filter(Boolean))];
+    const title = secName(sec);
+    const refNote = sec.sp ? (sec.sp.norm ? (sec.sp.hist ? `本次${sec.sp.name}只有 ${A.length} 人，改和歷年${sec.sp.name}選手比較（${sec.sp.norm.n} 人）` : `和本次一起受測的${sec.sp.name}選手比較（${sec.sp.norm.n} 人）`) + (sec.sp.provisional ? '，人數少，暫定' : '') : '人數不足 3 人，不做比較') : '';
+    html += `<div class="card"><h2>${esc(title)}（本次 ${A.length} 人）</h2><p class="mute">${esc(refNote)}</p>
+      <div class="charts">
+        <div>${rItems.length >= 3 && rItems.some(it => gz(it.code) !== null) ? radarSVG(rItems.map(i => i.name.replace(/（.*）/, '')), [
+          { name: '+1SD', color: COL.blue, z: rItems.map(() => 1), fill: .06, dash: true },
+          { name: '本組平均', color: COL.orange, z: rItems.map(it => gz(it.code)), fill: .25 }]) : '<p class="mute" style="padding:40px 0;text-align:center">常模人數不足（需 5 人以上），暫不畫雷達圖</p>'}
+          ${RADAR_NOTE}</div>
+        <div>${showScore ? `<h3 style="margin-top:0">團體強弱項</h3>${domainBars((() => { const d = {}; DOMAINS.forEach(D => { const v = A.map(x => x.an.score?.dom[D.k]).filter(v => v != null); d[D.k] = v.length ? Math.round(mean(v)) : null; }); return d; })())}` : ''}
+          ${perf.length ? `<h3 ${showScore ? '' : 'style="margin-top:0"'}>團體相對優勢</h3><ol>${perf.slice(0, 3).map(x => `<li>${esc(x.it.name)} ${level(x.z)}</li>`).join('')}</ol>
+          <h3>團體相對待加強</h3><ol>${perf.slice(-3).reverse().map(x => `<li>${esc(x.it.name)} ${level(x.z)}</li>`).join('')}</ol>` : '<p class="mute">常模人數累積後會顯示。</p>'}</div>
+      </div>
+      <div style="overflow-x:auto"><table style="margin-top:14px"><thead><tr><th>指標</th><th>本組平均</th><th>比較基準</th><th>評等／位置</th></tr></thead><tbody>
+      ${groupedRows(allItems.filter(it => !REPORT_HIDE(it.code)), it => { const r = refOf(it.code), z = gz(it.code), m = gm(it.code);
+        return `<tr><td>${esc(it.name)} <span class="mute">${esc(it.unit || '')}</span></td><td class="${it.direction === 'none' ? '' : zCls(z)}">${fmt(m, it)}</td>
+          <td>${stdOf(sess, it.code) === 'group_sex' ? ['M', 'F'].map(sx => { const rr = A.find(x => x.a.sex === sx && x.an.refs[it.code]?.sd)?.an.refs[it.code]; return rr ? `${SEX[sx]} ${fmt(rr.mean, it)} ± ${fmt(rr.sd, it)}` : ''; }).filter(Boolean).join('｜')
+            : r?.src === 'pub' ? '<span class="mute">台灣常模</span>' : r?.src === 'tw' ? '<span class="mute">衛福部建議值</span>' : r?.src === 'ref' ? '<span class="mute">參考區間</span>' : refShort(it, r)}</td>
+          <td>${r?.src === 'sym' || r?.src === 'moti' ? levelFor(it, m, null, r) : levelFor(it, m, z, r)}</td></tr>`; }, 4)}
+      </tbody></table></div></div>`;
+
+    // SMMI 迴歸帶狀圖（迴歸線由本團體數據建立）
+    if (codes.has(REG_X) && sec.sp){
+      let charts = '';
+      for (const yc of REG_Y.filter(c => codes.has(c))){
+        const yi = itemOf(yc), reg = await getReg2(REG_X, yc, sec.sp.gmin, sec.sp.gmax, sport, sec.sp.hist ? null : sess.id);
+        const pts = A.map(x => ({ x: x.v[REG_X], y: x.v[yc], label: x.a.name })).filter(p => p.x !== undefined && p.y !== undefined);
+        if (reg && pts.length) charts += `<div>${bandSVG({ title: `SMMI vs ${yi.name}`, xl: 'SMMI（kg/m²）', yl: `${yi.name}（${yi.unit || ''}）`, reg, pts })}</div>`;
+      }
+      if (charts) html += `<div class="card"><h2>${esc(title)}　SMMI 迴歸帶狀圖</h2><p class="mute">看孩子「以自己的肌肉量來說」表現高於或低於預期。點在橘色虛線以上 = 高於預期；綠色虛線以下 = 低於預期。</p><div class="charts">${charts}</div></div>`;
+    }
+    html += symGroupCard(A);
+    html += motiGroupCard(A);
+
+    const showItems = [...new Set(['height', 'fat', ...rItems.map(i => i.code)])].filter(c => codes.has(c)).slice(0, 9).map(itemOf).filter(Boolean);   // 只放核心欄位，其他看個人報告
+    html += `<div class="card"><h2>${esc(title)}　個人數據</h2><p class="mute">依姓名排序，不排名。綠色粗體 = 高於平均 1 個標準差；橘色粗體 = 低於平均 1 個標準差。只列核心項目，點名字看完整個人報告。</p>
+      <div style="overflow-x:auto"><table><thead><tr><th>姓名</th>${showScore ? '<th>綜合<br>分數</th>' : ''}${showItems.map(it => `<th>${esc(it.name)}<br><span class="mute">${esc(it.unit || '')}</span></th>`).join('')}</tr></thead><tbody>
+      ${A.sort((x, y) => x.a.name.localeCompare(y.a.name, 'zh-Hant')).map(x => `<tr><td><a class="lnk" data-go="${x.a.id}">${esc(x.a.name)}</a> <span class="mute">${SEX[x.a.sex] || ''}${x.p.grade ? '・' + GRADE_NAMES[x.p.grade] : ''}</span></td>
+        ${showScore ? `<td>${x.an.score ? `<span class="lv ${scoreTone(x.an.score.total)}">${x.an.score.total}</span>` : '—'}</td>` : ''}
+        ${showItems.map(it => `<td class="${it.direction === 'none' ? '' : zCls(x.an.z[it.code])}">${fmt(x.v[it.code], it)}</td>`).join('')}</tr>`).join('')}
+      </tbody></table></div></div>`;
+  }
+  const noGrade = P.filter(p => !p.grade);
+  if (noGrade.length) html += `<div class="card mute">⚠ 有 ${noGrade.length} 位選手沒有設定年級，未列入上方分析。</div>`;
+  if (sess.strengths || sess.weaknesses || sess.recommendations)
+    html += `<div class="card"><h2>團體總結</h2><div class="ana stack">
+      <div class="g"><b>優勢</b>${pts(sess.strengths)}</div>
+      <div class="w"><b>待加強</b>${pts(sess.weaknesses)}</div>
+      <div class="r"><b>可加強方向</b>${pts(sess.recommendations)}</div></div></div>`;
+  $('#rBody').innerHTML = unFence(html, S.orgs.find(o => o.id === sess.org_id)?.sport);
+  document.querySelectorAll('#rBand [data-b]').forEach(b => b.onclick = () => { S.rBand = b.dataset.b; renderGroupReport(); });
+  document.querySelectorAll('[data-go]').forEach(a => a.onclick = () => goAthlete(a.dataset.go));
+}
+
+// =====================================================================
+//  個人報告：選手版＝選手（和家長）看的版本（基本數據＋雷達＋三欄總結、不排名、體組成用溫和說法）／教練版（原始數值、兩側差異、COD deficit、訓練重點）
+// =====================================================================
+const PARENT_HIDE = [...TRIAL_CODES, 'cmjFt', 'cmjPow', 'balRs', 'balLs', 'agiDiff', 'balRap', 'balRml', 'balRt', 'balLap', 'balLml', 'balLt', 'gripR', 'gripL', 'gripAsym', 'balR', 'balL', 'agiL', 'agiR', 'agiAsym', 'codDef', 'cmjRsi', 'motiRisk', 'coreIdx', 'balIdx', 'balFront', 'balBack'];
+async function renderAthleteReport(){
+  const aths = [...S.athletes].sort((a, b) => a.name.localeCompare(b.name, 'zh-Hant'));
+  if (!aths.length){ $('#app').innerHTML = '<div class="card mute">目前沒有可查看的選手。</div>'; return; }
+  if (!aths.find(a => a.id === S.rAthlete)) S.rAthlete = aths[0].id;
+  const a = aths.find(x => x.id === S.rAthlete);
+  const staff = S.profile.is_tester || S.isCoach;
+  const mode = staff && !S.parentPreview ? 'coach' : 'parent';
+  // 選手版：孩子本人看的版本——不顯示體重、體脂這類身體組成數字（只留身高），用詞更正向
+  const kid = mode === 'parent';   // 選手版（唯一的個人版本）
+  const [parts, results] = await Promise.all([
+    q(sb.from('session_participants').select('*').eq('athlete_id', a.id)),
+    q(sb.from('results').select('*').eq('athlete_id', a.id)),
+  ]);
+  const sessList = parts.map(p => ({ p, s: S.sessions.find(s => s.id === p.session_id) })).filter(x => x.s).sort((x, y) => y.s.test_date.localeCompare(x.s.test_date));
+  if (!sessList.find(x => x.s.id === S.raSession)) S.raSession = sessList[0]?.s.id;
+  const ci = sessList.findIndex(x => x.s.id === S.raSession), cur = sessList[ci], prev = sessList[ci + 1];
+  const valsAt = sid => Object.fromEntries(results.filter(r => r.session_id === sid).map(r => [r.item_code, +r.value]));
+
+  let html = `<div class="rep-head noprint">
+    ${aths.length > 1 ? `<label>選手<select id="rA">${aths.map(x => `<option value="${x.id}" ${x.id === a.id ? 'selected' : ''}>${esc(x.name)}${staff ? '（' + esc(orgName(x.org_id)) + '）' : ''}</option>`).join('')}</select></label>` : ''}
+    ${sessList.length ? `<label>檢測場次<select id="rAS">${sessList.map(x => `<option value="${x.s.id}" ${x.s.id === S.raSession ? 'selected' : ''}>${esc(x.s.title)}（${x.s.test_date}）${x.s.status === 'draft' ? '［草稿］' : ''}</option>`).join('')}</select></label>` : ''}
+    ${staff ? `<div class="seg"><button data-m="coach" class="${mode === 'coach' ? 'on' : ''}">教練版</button><button data-m="parent" class="${kid ? 'on' : ''}">選手版</button></div>` : ''}
+    ${mode === 'coach' ? `<label style="flex-direction:row;align-items:center;gap:6px;color:var(--ink)"><input type="checkbox" id="rSex" ${S.rSex ? 'checked' : ''}>只和同性別比較</label>` : ''}
+    <button class="b" onclick="window.print()">列印 / 存 PDF</button></div>`;
+  html += `<div class="card rephd"><h2>${esc(a.name)} 的檢測報告${mode === 'coach' ? '（教練版）' : ''}</h2>
+    <p class="mute">${esc(orgName(a.org_id))}${a.squad_id ? '・' + esc(squadName(a.squad_id)) : ''}・${SEX[a.sex] || ''}${a.weapon ? '・' + WEAPONS[a.weapon] : ''}・持劍${domSide(a) === 'L' ? '左' : '右'}手${cur ? `・${esc(cur.s.title)}（${cur.s.test_date}，${GRADE_NAMES[cur.p.grade] || '未設年級'}）` : ''}</p></div>`;
+  if (!cur){ $('#app').innerHTML = unFence(html, S.orgs.find(o => o.id === a.org_id)?.sport || a.sport) + '<div class="card mute">還沒有已發布的檢測結果。</div>'; bindA(); return; }
+
+  const sexSplit = mode === 'coach' && S.rSex;
+  const v = valsAt(cur.s.id), pv = prev ? valsAt(prev.s.id) : {};
+  const an = await analyze(a, cur.p, cur.s, v, sexSplit);
+  const pan = prev ? await analyze(a, prev.p, prev.s, pv, sexSplit) : null;
+  const codes = new Set(Object.keys(v));
+  const items = sessionItems(cur.s, codes).filter(it => !REPORT_HIDE(it.code) && (mode === 'coach' || !PARENT_HIDE.includes(it.code))), rItems = radarItems(cur.s, codes);
+  const sm = cur.p.summary && (cur.p.summary.strengths || cur.p.summary.weaknesses || cur.p.summary.recs) ? cur.p.summary : null;
+
+  const radar = rItems.length >= 3 ? radarSVG(rItems.map(i => i.name.replace(/（.*）/, '')), [
+    { name: '+1SD', color: COL.blue, z: rItems.map(() => 1), fill: .06, dash: true },
+    ...(pan ? [{ name: '上次', color: COL.grey, z: rItems.map(it => pan.z[it.code] ?? null), fill: 0, dash: true }] : []),
+    { name: '本次', color: COL.orange, z: rItems.map(it => an.z[it.code] ?? null), fill: .25 }]) : '';
+  html += `<div class="card"><h2>能力概況</h2><div class="charts">
+    <div>${radar || '<p class="mute">累積到足夠的團體資料後會顯示雷達圖。</p>'}${RADAR_NOTE}</div>
+    <div>${an.score ? scoreBadge(an.score, pan?.score) + domainBars(an.score.dom) : ''}${summaryCard(sm || autoSummary(a, an, v, cur.p, cur.s, mode === 'parent'), !sm && mode === 'coach', kid).replace('<div class="card">', '<div>')}</div></div></div>`;
+
+  const gref = Object.values(an.refs).find(r => r?.src === 'group' && r.n);
+  const cmpName = gref ? gref.label.replace(/^暫定：/, '').replace(/^歷年/, '').replace(/（.*$/, '') : '';
+  const cmpWho = gref ? (gref.hist ? `歷年的${cmpName}選手（${gref.n} 人；本次人數少）` : `本次一起受測的${cmpName}選手（${gref.n} 人）`) : '本次一起受測的隊友';
+  html += `<div class="card"><h2>各項結果</h2><div style="overflow-x:auto"><table><thead><tr><th>項目</th><th>結果</th>${mode === 'coach' ? '<th>比較基準</th>' : ''}<th>${mode === 'coach' ? '評等／位置' : '說明'}</th>${prev ? `<th>與上次（${prev.s.test_date}）比較</th>` : ''}</tr></thead><tbody>
+    ${groupedRows(items, it => { const r = an.refs[it.code], z = an.z[it.code], val = v[it.code];
+      const bodyP = mode === 'parent' && it.category === '身體組成';
+      const desc = bodyP && r?.src === 'tw' ? bmiCat(it, val, r, true) : bodyP && r?.src !== 'ref' ? `<span class="mute">${posText(rawZ(it, z))}</span>` : levelFor(it, val, z, r);
+      return `<tr><td>${esc(it.name)} <span class="mute">${esc(it.unit || '')}</span></td><td class="${it.direction === 'none' ? '' : zCls(z)}"><b>${fmt(val, it)}</b></td>
+        ${mode === 'coach' ? `<td>${refShort(it, r)}</td>` : ''}
+        <td>${desc}</td>${prev ? `<td>${changeOf(it, pv[it.code], val, mode === 'parent' && it.category === '身體組成', trialNoise(it.code, a, [v, pv]))}</td>` : ''}</tr>`; }, (mode === 'coach' ? 4 : 3) + (prev ? 1 : 0))}
+    </tbody></table></div>${mode === 'coach' ? trialDetails(v) : ''}
+    <p class="mute">${mode === 'coach' ? `和${cmpWho}比較（平均 ± 1 個標準差）。優秀 = 高於 +1；待加強 = 低於 −1。` : `和${cmpWho}比較；發育項目只描述位置，不評好壞。`}
+    ${prev ? '「正常波動」= 變化小於孩子自己這幾次試測之間的起伏，不視為進步或退步。' : ''}</p></div>`;
+
+  if (mode === 'coach'){
+    html += symCard(a, cur.p, v, prev ? pv : null);
+    if (cur.p.grade && v[REG_X] !== undefined){
+      const sp = await scopeFor(REG_X, cur.p.grade, sportOf(cur.s, a), null, cur.s.id);
+      let charts = '';
+      for (const yc of REG_Y.filter(c => v[c] !== undefined)){
+        const yi = itemOf(yc), reg = sp ? await getReg2(REG_X, yc, sp.gmin, sp.gmax, sportOf(cur.s, a), sp.hist ? null : cur.s.id) : null;
+        if (reg) charts += `<div>${bandSVG({ title: `SMMI vs ${yi.name}`, xl: 'SMMI（kg/m²）', yl: `${yi.name}（${yi.unit || ''}）`, reg, pts: [{ x: v[REG_X], y: v[yc], label: a.name, hl: true }] })}</div>`;
+      }
+      if (charts) html += `<div class="card"><h2>SMMI 迴歸帶狀圖</h2><p class="mute">以自己的肌肉量來說，表現高於（藍色區域上方）或低於（下方）團體預期。</p><div class="charts">${charts}</div></div>`;
+    }
+    if (cur.p.notes) html += `<div class="card"><h2>檢測備註</h2><div class="note">${esc(cur.p.notes)}</div></div>`;
+    if (cur.p.comment) html += `<div class="card"><h2>訓練重點</h2><div class="note">${esc(cur.p.comment)}</div></div>`;
+  }
+  html += motiCard(cur.p, v, mode !== 'coach');
+
+  const hist = sessList.slice().reverse();
+  const trendCodes = mode === 'coach' ? [...new Set(results.map(r => r.item_code))] : rItems.map(i => i.code);
+  const ptsOf = c => hist.map(x => ({ d: x.s.test_date, v: results.find(r => r.session_id === x.s.id && r.item_code === c)?.value })).filter(p => p.v !== undefined).map(p => ({ ...p, v: +p.v }));
+  // 有左右之分的項目合成一張圖（5-10-5 左右只在教練版）
+  const pairCodes = new Set(PAIRS.filter(pr => (mode === 'coach' || pr.a !== 'agiR') && (trendCodes.includes(pr.a) || trendCodes.includes(pr.b))).flatMap(pr => [pr.a, pr.b]));
+  const trendItems = [...new Set([...trendCodes, ...pairCodes])].map(itemOf).filter(Boolean).filter(it => !REPORT_HIDE(it.code) || pairCodes.has(it.code))
+    .map((it, i) => ({ it, i, pts: ptsOf(it.code) })).filter(t => t.pts.length >= 2).sort((x, y) => ((groupOf(x.it) + 100) % 100) - ((groupOf(y.it) + 100) % 100) || x.i - y.i)
+    .filter(t => { const pr = pairOf(t.it.code); return !pr || !pairCodes.has(t.it.code) || t.it.code === pr.a || !trendCodes.concat([...pairCodes]).includes(pr.a) || ptsOf(pr.a).length < 2; });
+  const chartOf = t => { const pr = pairCodes.has(t.it.code) && pairOf(t.it.code);
+    if (!pr) return lineSVG(t.it, t.pts);
+    const sr = [[pr.a, pr.an, COL.blue], [pr.b, pr.bn, COL.orange]].map(([c, n, color]) => ({ name: n, color, pts: ptsOf(c) })).filter(x => x.pts.length);
+    return lineSVG2(pr.title, t.it, sr); };
+  html += `<div class="card"><h2>成長追蹤</h2>${trendItems.length ? `<p class="mute">孩子在幾個月內本身就會長高、變壯，表現自然會進步，所以進步不一定全來自訓練。${trendItems.some(t => t.it.code === 'fat') ? '長高時，只要體脂肪重沒有跟著增加，體脂肪率自然會下降。' : ''}</p><div class="trend">${trendItems.map(t => `<div>${chartOf(t)}</div>`).join('')}</div>` : '<p class="mute">累積兩次以上檢測後，這裡會顯示每個項目的變化。</p>'}</div>`;
+  if (kid) html = html.replace(/>待加強</g, '>再加油<').replace(/明顯退步/g, '比上次低');
+  $('#app').innerHTML = unFence(html, S.orgs.find(o => o.id === a.org_id)?.sport || a.sport); bindA();
+
+  function bindA(){
+    if ($('#rA')) $('#rA').onchange = e => { S.rAthlete = e.target.value; S.raSession = null; renderAthleteReport(); };
+    if ($('#rAS')) $('#rAS').onchange = e => { S.raSession = e.target.value; renderAthleteReport(); };
+    if ($('#rSex')) $('#rSex').onchange = e => { S.rSex = e.target.checked; renderAthleteReport(); };
+    document.querySelectorAll('.seg [data-m]').forEach(b => b.onclick = () => { S.parentPreview = b.dataset.m === 'coach' ? false : b.dataset.m; renderAthleteReport(); });
+  }
+}
+
+// ====== 分頁：單位與選手 ======
+function renderOrgs(){
+  const org = S.orgs.find(o => o.id === S.selOrg);
+  const squads = S.squads.filter(s => s.org_id === S.selOrg);
+  const aths = S.athletes.filter(a => a.org_id === S.selOrg);
+  const fen = isFencing(org?.sport);
+  $('#app').innerHTML = `<div class="split">
+    <div class="card">
+      <h2>單位</h2>
+      <div class="list">${S.orgs.map(o => `<button data-o="${o.id}" class="${o.id === S.selOrg ? 'on' : ''}">${esc(o.name)} <span class="mute">${esc(o.sport || '')}</span></button>`).join('') || '<p class="mute">還沒有單位</p>'}</div>
+      <h3>新增單位</h3>
+      <input id="oName" placeholder="名稱（例：劍家擊劍館）" style="width:100%;margin-bottom:6px">
+      <div class="row">
+        <select id="oKind"><option value="club">俱樂部</option><option value="school">學校</option><option value="team">隊伍</option><option value="individual">個人</option></select>
+        <input id="oSport" placeholder="專項" style="width:90px">
+        <button class="b p" id="addOrg">新增</button>
+      </div>
+    </div>
+    <div>${org ? `
+      <div class="card">
+        <h2>${esc(org.name)} · 組別</h2>
+        <div class="row">${squads.map(s => `<span class="tag">${esc(s.name)}</span>`).join(' ') || '<span class="mute">尚無組別（可不分組）</span>'}</div>
+        <div class="row" style="margin-top:10px"><input id="sqName" placeholder="新組別名稱"><button class="b" id="addSq">新增組別</button></div>
+      </div>
+      <div class="card">
+        <h2>選手（${aths.length} 人）</h2>
+        <div style="overflow-x:auto"><table><thead><tr><th>姓名</th><th>性別</th><th>生日</th><th>${fen ? '持劍手' : '慣用手'}</th>${fen ? '<th>劍種</th>' : ''}<th>組別</th><th>目前年級</th><th></th></tr></thead><tbody>
+        ${aths.map(a => `<tr><td>${esc(a.name)}</td><td>${SEX[a.sex] || ''}</td><td>${a.birth_date || ''}</td><td>${{ R: '右', L: '左' }[a.dominant_hand] || ''}</td>
+          ${fen ? `<td><select data-wp="${a.id}"><option value="">—</option>${Object.entries(WEAPONS).map(([k, n]) => `<option value="${k}" ${k === a.weapon ? 'selected' : ''}>${n}</option>`).join('')}</select></td>` : ''}
+          <td><select data-sq="${a.id}"><option value="">—</option>${squads.map(s => `<option value="${s.id}" ${s.id === a.squad_id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></td>
+          <td>${GRADE_NAMES[gradeAt(a.birth_date, new Date())] || ''}</td>
+          <td><button class="b sm" data-del="${a.id}">刪除</button></td></tr>`).join('')}
+        </tbody></table></div>
+        <h3>新增選手</h3>
+        <div class="addf">
+          <label>姓名<input id="naName" placeholder="王小明" autocomplete="off" style="width:130px"></label>
+          <label>性別<div class="seg" data-pick="sex"><button data-v="M" class="on">男</button><button data-v="F">女</button></div></label>
+          <label><span>生日 <b id="naAge" style="color:var(--pri);font-weight:600"></b></span><input id="naBirth" placeholder="2015-03-08 或 1040308" inputmode="numeric" autocomplete="off" style="width:180px"></label>
+          <label>${fen ? '持劍手' : '慣用手'}<div class="seg" data-pick="hand"><button data-v="R" class="on">右</button><button data-v="L">左</button></div></label>
+          ${fen ? '<label>劍種<div class="seg" data-pick="weapon"><button data-v="foil" class="on">鈍劍</button><button data-v="epee">銳劍</button><button data-v="sabre">軍刀</button><button data-v="">未定</button></div></label>' : ''}
+          ${squads.length ? `<label>組別<select id="bulkSq"><option value="">不分組</option>${squads.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select></label>` : ''}
+          <button class="b p" id="addAth">新增</button>
+        </div>
+        <p class="mute">按 Enter 也可以新增。${fen ? '性別、持劍手、劍種、組別' : '性別、慣用手、組別'}會保留上一位的選擇，連續輸入只要改姓名和生日。生日可打西元或民國（例：1040308）。</p>
+      </div>` : '<div class="card mute">先在左邊新增一個單位</div>'}
+    </div></div>`;
+  document.querySelectorAll('[data-o]').forEach(b => b.onclick = () => { S.selOrg = b.dataset.o; renderOrgs(); });
+  $('#addOrg').onclick = async () => {
+    const name = $('#oName').value.trim(); if (!name) return toast('請輸入名稱');
+    const r = await q(sb.from('organizations').insert({ name, kind: $('#oKind').value, sport: $('#oSport').value.trim() || null }).select().single());
+    S.selOrg = r.id; await loadAll(); renderOrgs(); toast('已新增單位');
+  };
+  if (!org) return;
+  $('#addSq').onclick = async () => {
+    const name = $('#sqName').value.trim(); if (!name) return;
+    await q(sb.from('squads').insert({ org_id: org.id, name })); await loadAll(); renderOrgs();
+  };
+  document.querySelectorAll('[data-lf]').forEach(s => s.onchange = async () => {
+    await q(sb.from('athletes').update({ lead_foot: s.value || null }).eq('id', s.dataset.lf)); await loadAll(); toast('已更新前腳');
+  });
+  document.querySelectorAll('[data-wp]').forEach(s => s.onchange = async () => {
+    await q(sb.from('athletes').update({ weapon: s.value || null }).eq('id', s.dataset.wp)); await loadAll(); toast('已更新劍種');
+  });
+  document.querySelectorAll('[data-sq]').forEach(s => s.onchange = async () => {
+    await q(sb.from('athletes').update({ squad_id: s.value || null }).eq('id', s.dataset.sq)); await loadAll(); toast('已更新組別');
+  });
+  document.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
+    if (!confirm('確定刪除這位選手？他的所有檢測結果也會一併刪除。')) return;
+    await q(sb.from('athletes').delete().eq('id', b.dataset.del)); await loadAll(); renderOrgs();
+  });
+  // 單筆新增：按鈕選項保留上一位的選擇
+  document.querySelectorAll('[data-pick] button').forEach(b => b.onclick = e => { e.preventDefault(); b.parentNode.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); });
+  const pick = k => document.querySelector(`[data-pick="${k}"] button.on`)?.dataset.v ?? null;
+  const parseBirth = t => { t = t.trim().replace(/[./年月]/g, '-').replace(/日$/, '');
+    let m = t.match(/^(\d{2,4})-(\d{1,2})-(\d{1,2})$/) || t.match(/^(\d{4})(\d{2})(\d{2})$/) || t.match(/^(\d{2,3})(\d{2})(\d{2})$/);
+    if (!m) return null; let y = +m[1]; if (y < 200) y += 1911;   // 民國
+    const d = new Date(y, +m[2] - 1, +m[3]); if (d.getMonth() !== +m[2] - 1 || y < 1990 || d > new Date()) return null;
+    return `${y}-${String(+m[2]).padStart(2, '0')}-${String(+m[3]).padStart(2, '0')}`; };
+  $('#naBirth').oninput = () => { const bd = parseBirth($('#naBirth').value), g = bd && gradeAt(bd, new Date());
+    $('#naAge').textContent = !$('#naBirth').value.trim() ? '' : bd ? `${bd}${GRADE_NAMES[g] ? '・' + GRADE_NAMES[g] : ''}` : '格式看不懂'; };
+  const addOne = async () => {
+    const name = $('#naName').value.trim(); if (!name) { $('#naName').focus(); return toast('請輸入姓名'); }
+    const raw = $('#naBirth').value.trim(), bd = raw ? parseBirth(raw) : null;
+    if (raw && !bd) { $('#naBirth').focus(); return toast('生日格式看不懂，例：2015-03-08 或 1040308'); }
+    if (S.athletes.some(a => a.org_id === org.id && a.name === name) && !confirm(`已經有「${name}」，還要再新增一位同名選手嗎？`)) return;
+    await q(sb.from('athletes').insert({ org_id: org.id, squad_id: $('#bulkSq')?.value || null, name, sex: pick('sex'), birth_date: bd,
+      dominant_hand: pick('hand'), weapon: fen ? pick('weapon') || null : null, sport: org.sport }));
+    const keep = { sex: pick('sex'), hand: pick('hand'), weapon: pick('weapon'), sq: $('#bulkSq')?.value || '' };
+    await loadAll(); renderOrgs(); toast(`已新增 ${name}`);
+    Object.entries({ sex: keep.sex, hand: keep.hand, weapon: keep.weapon }).forEach(([k, v]) => document.querySelectorAll(`[data-pick="${k}"] button`).forEach(x => x.classList.toggle('on', x.dataset.v === (v ?? ''))));
+    if ($('#bulkSq')) $('#bulkSq').value = keep.sq;
+    $('#naName').focus();
+  };
+  $('#addAth').onclick = addOne;
+  ['#naName', '#naBirth'].forEach(id => $(id).onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); addOne(); } });
+}
+
+// ====== 分頁：檢測場次 ======
+function renderSessions(){
+  const sess = S.sessions.find(s => s.id === S.selSession);
+  $('#app').innerHTML = `<div class="split">
+    <div class="card">
+      <h2>檢測場次</h2>
+      <div class="list">${S.sessions.map(s => `<button data-s="${s.id}" class="${s.id === S.selSession ? 'on' : ''}">
+        ${esc(s.title)} <span class="tag ${s.status === 'published' ? 'pub' : 'draft'}">${s.status === 'published' ? '已發布' : '草稿'}</span><br>
+        <span class="mute">${esc(orgName(s.org_id))} · ${s.test_date}</span></button>`).join('') || '<p class="mute">還沒有場次</p>'}</div>
+      <h3>新增場次</h3>
+      <select id="nsOrg" style="width:100%;margin-bottom:6px">${S.orgs.map(o => `<option value="${o.id}">${esc(o.name)}</option>`).join('')}</select>
+      <input id="nsTitle" placeholder="名稱（例：2026 冬季檢測）" style="width:100%;margin-bottom:6px">
+      <div class="row"><input type="date" id="nsDate" value="${new Date().toISOString().slice(0, 10)}">
+        <select id="nsBat">${S.batteries.map(b => `<option value="${b.id}">${esc(b.name)}</option>`).join('')}</select></div>
+      <p class="mute" id="nsHint" style="margin:6px 0 0"></p>
+      <button class="b p" id="addSess" style="margin-top:8px;width:100%">建立場次</button>
+      <h3>備份</h3>
+      <button class="b" id="expAll" style="width:100%">⬇ 下載全部資料（所有場次）</button>
+      <p class="mute">存成試算表檔（Excel、Google 試算表都能開），建議每次檢測完下載一份留底。</p>
+    </div>
+    <div id="sessPane">${sess ? '' : '<div class="card mute">選擇或建立一個檢測場次</div>'}</div></div>`;
+  document.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { if (!leaveOk()) return; S.selSession = b.dataset.s; renderSessions(); });
+  // 套組預設：和單位同專項的那一套
+  const pickBat = () => { const sp = S.orgs.find(o => o.id === $('#nsOrg').value)?.sport; const b = S.batteries.find(b => b.sport && b.sport === sp); $('#nsHint').textContent = b || isFencing(sp) ? '' : `還沒有「${sp || '這個單位'}」的專項設定，可以先到「專項設定」新增（會先複製現有項目，再取消不測的）。`; if (b){ $('#nsBat').value = b.id; return; } const b2 = S.batteries.find(b => b.name === '擊劍套組' && isFencing(sp)) || S.batteries.find(b => !isFencing(b.sport)) || S.batteries[0]; if (b2) $('#nsBat').value = b2.id; };
+  $('#nsOrg').onchange = pickBat; pickBat();
+  $('#addSess').onclick = async () => {
+    const title = $('#nsTitle').value.trim(); if (!title || !$('#nsOrg').value) return toast('請選單位並輸入名稱');
+    const r = await q(sb.from('test_sessions').insert({ org_id: $('#nsOrg').value, title, test_date: $('#nsDate').value, battery_id: $('#nsBat').value || null }).select().single());
+    S.selSession = r.id; await loadAll(); renderSessions();
+  };
+  $('#expAll').onclick = () => exportSessions(S.sessions, '全部資料');
+  if (sess) renderSessionDetail(sess);
+}
+
+// ====== 匯出備份：一位選手一場一列 ======
+async function exportSessions(list, label){
+  if (!list.length) return toast('沒有可以匯出的場次');
+  toast('整理資料中…');
+  const rows = [], codes = new Set();
+  for (const s of [...list].sort((a, b) => a.test_date.localeCompare(b.test_date))){
+    const [parts, results] = await Promise.all([q(sb.from('session_participants').select('*').eq('session_id', s.id)), q(sb.from('results').select('*').eq('session_id', s.id))]);
+    S.bitems.filter(b => b.battery_id === s.battery_id).forEach(b => codes.add(b.item_code));
+    results.forEach(r => codes.add(r.item_code));
+    parts.forEach(p => { const a = S.athletes.find(x => x.id === p.athlete_id); if (!a) return;
+      const v = Object.fromEntries(results.filter(r => r.athlete_id === p.athlete_id).map(r => [r.item_code, +r.value]));
+      const moti = MOTI8.map(m => { const e = p.moti?.items?.[m.k]; return e && e.lv > 0 ? `${m.label}${e.dir && m.dirs ? '（' + (m.dirs.find(d => d[0] === e.dir)?.[1] || '') + '）' : ''}${MOTI_LV[e.lv]}` : ''; }).filter(Boolean).join('、');
+      rows.push({ s, p, a, v, moti }); });
+  }
+  const its = [...codes].map(itemOf).filter(Boolean).sort((x, y) => S.items.indexOf(x) - S.items.indexOf(y));
+  const fen = rows.some(r => r.a.weapon || isFencing(S.orgs.find(o => o.id === r.s.org_id)?.sport));
+  const head = ['場次', '檢測日期', '單位', '姓名', '性別', '生日', '年級', fen ? '持劍手' : '慣用手', ...(fen ? ['劍種'] : []), ...its.map(i => i.name + (i.unit ? `（${i.unit}）` : '')), 'Moti 體態', '檢測備註', '訓練重點', '優勢', '待加強', '可加強方向'];
+  const body = rows.map(({ s, p, a, v, moti }) => [s.title, s.test_date, orgName(s.org_id), a.name, SEX[a.sex] || '', a.birth_date || '', GRADE_NAMES[p.grade] || '', a.dominant_hand === 'L' ? '左' : '右', ...(fen ? [WEAPONS[a.weapon] || ''] : []),
+    ...its.map(i => v[i.code] === undefined ? '' : +(+v[i.code]).toFixed(Math.max(i.decimals ?? 1, 0) + 1)), moti, p.notes || '', p.comment || '', p.summary?.strengths || '', p.summary?.weaknesses || '', p.summary?.recs || '']);
+  const cell = x => { const t = String(x ?? ''); return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+  const csv = '\uFEFF' + [head, ...body].map(r => r.map(cell).join(',')).join('\r\n');   // 加 BOM，Excel 開中文才不會亂碼
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = `檢測資料_${label}_${new Date().toISOString().slice(0, 10)}.csv`; document.body.appendChild(a); a.click(); a.remove();
+  toast(`已下載 ${rows.length} 筆`);
+}
+
+async function renderSessionDetail(sess){
+  S.dirty = false; S.motiPend = {};
+  const [parts, results] = await Promise.all([
+    q(sb.from('session_participants').select('*').eq('session_id', sess.id)),
+    q(sb.from('results').select('*').eq('session_id', sess.id)),
+  ]);
+  const orgAths = S.athletes.filter(a => a.org_id === sess.org_id);
+  const partIds = new Set(parts.map(p => p.athlete_id));
+  let itemCodes = S.bitems.filter(b => b.battery_id === sess.battery_id).map(b => b.item_code);
+  // 這個場次已有結果但不在套組裡的項目，也一併顯示
+  results.forEach(r => { if (!itemCodes.includes(r.item_code)) itemCodes.push(r.item_code); });
+  if (S._extraItems?.[sess.id]) S._extraItems[sess.id].forEach(c => { if (!itemCodes.includes(c)) itemCodes.push(c); });
+  const items = itemCodes.map(c => S.items.find(i => i.code === c)).filter(it => it && !it.derived);   // 自動計算的項目不用輸入
+  const val = (a, c) => results.find(r => r.athlete_id === a && r.item_code === c)?.value ?? '';
+  const rowsAth = parts.map(p => ({ ...p, a: S.athletes.find(a => a.id === p.athlete_id) })).filter(p => p.a).sort((x, y) => (x.grade || 0) - (y.grade || 0) || x.a.name.localeCompare(y.a.name, 'zh-Hant'));
+  const pub = sess.status === 'published';
+  const stOf = it => it.station || '其他';
+  const stations = [...STATIONS.filter(st => items.some(i => stOf(i) === st)), ...new Set(items.map(stOf).filter(st => !STATIONS.includes(st)))];
+  const curSt = ['全部', ...stations, '總結與備註'].includes(S.entrySt) ? S.entrySt : '全部';
+
+  $('#sessPane').innerHTML = `
+  <div class="card">
+    <div class="row" style="justify-content:space-between;align-items:center">
+      <h2 style="margin:0">${esc(sess.title)} <span class="tag ${pub ? 'pub' : 'draft'}">${pub ? '已發布' : '草稿'}</span></h2>
+      <div class="row">
+        <button class="b sm ${pub ? '' : 'ok'}" id="pubBtn">${pub ? '取消發布' : '發布給教練／選手'}</button>
+        <button class="b sm" id="expSess">⬇ 下載這場資料</button>
+        <button class="b sm" id="delSess">刪除場次</button>
+      </div>
+    </div>
+    <p class="mute">${esc(orgName(sess.org_id))} · ${sess.test_date} ${pub ? (sess.published_at ? `· 發布於 ${new Date(sess.published_at).toLocaleString('zh-TW')}` : '· 已發布') : '· 草稿只有你看得到'}</p>
+  </div>
+
+  <div class="card">
+    <h2>參加選手（${parts.length} 人）</h2>
+    <div class="row">${orgAths.filter(a => !partIds.has(a.id)).length
+      ? `<button class="b" id="addAllP">加入全部未加入選手（${orgAths.filter(a => !partIds.has(a.id)).length}）</button>` : '<span class="mute">這個單位的選手都已加入</span>'}
+      <span class="mute">年級會依生日與檢測日期自動帶入，可以手動修改。當天沒測到、改天補測的孩子，請加進原本這個場次（不要另開場次），才會和同一批人比較。</span></div>
+  </div>
+
+  <div class="card">
+    <div class="row" style="justify-content:space-between;align-items:center">
+      <h2 style="margin:0">數據輸入</h2>
+      <div class="row">
+        <select id="addItem"><option value="">＋ 加入其他項目</option>${S.items.filter(i => !itemCodes.includes(i.code) && i.active && !i.derived).map(i => `<option value="${i.code}">${esc(i.name)}</option>`).join('')}</select>
+        <button class="b" id="motiIn">📥 Moti 收件匯入</button>
+        <label class="b">📂 匯入儀器檔（InBody、測力板）<input type="file" id="impFile" accept=".csv,.xlsx,.xls" hidden></label>
+        <button class="b p" id="saveGrid">儲存數據</button>
+      </div>
+    </div>
+    <div id="impPane"></div>
+    <div class="seg" id="stBar" style="margin:10px 0;flex-wrap:wrap">${['全部', ...stations, '總結與備註'].map(st => `<button data-st="${esc(st)}" class="${st === curSt ? 'on' : ''}">${esc(st.replace('＋身高', '').replace('Force plate ', ''))}</button>`).join('')}</div>
+    <p class="mute">選測站只顯示那一站的欄位，每站一人可以各自用手機、平板輸入。按 Enter 跳到下一位。橘色格子 = 超出常見範圍，請再確認。留空代表沒測。</p>
+    <style id="stStyle">${curSt === '全部' ? '' : `.grid [data-st]:not([data-st="${curSt}"]){display:none}`}</style>
+    <div style="overflow-x:auto"><table class="grid"><thead><tr><th>姓名</th><th>年級</th>${items.map(i => `<th data-st="${esc(stOf(i))}">${esc(i.name)}<br><span class="mute">${esc(i.unit || '')}</span></th>`).join('')}<th data-st="Moti Physio">Moti 體態</th><th data-st="總結與備註">個人總結</th><th data-st="總結與備註">檢測備註</th><th data-st="總結與備註">訓練重點（教練版）</th><th></th></tr></thead>
+    <tbody>${rowsAth.map((p, ri) => `<tr data-a="${p.athlete_id}">
+      <td>${esc(p.a.name)} <span class="mute">${SEX[p.a.sex] || ''}</span></td>
+      <td><select class="g" data-grade>${GRADE_NAMES.map((n, i) => `<option value="${i || ''}" ${i === p.grade ? 'selected' : ''}>${n || '—'}</option>`).join('')}</select></td>
+      ${items.map((it, ci) => `<td data-st="${esc(stOf(it))}"><input data-c="${it.code}" data-r="${ri}" data-ci="${ci}" inputmode="decimal" value="${val(p.athlete_id, it.code)}" class="${outOfRange(it.code, val(p.athlete_id, it.code)) ? 'oor' : ''}"></td>`).join('')}
+      <td data-st="Moti Physio"><button class="b sm" data-moti="${p.athlete_id}">${p.moti?.items ? (() => { const n = Object.values(p.moti.items).filter(e => e.lv > 0).length; return n ? `⚠ ${n} 項` : '✓ 正常'; })() : '輸入'}</button></td>
+      <td data-st="總結與備註"><button class="b sm" data-sum="${p.athlete_id}">${p.summary && (p.summary.strengths || p.summary.weaknesses || p.summary.recs) ? '✓ 已填' : '填寫'}</button></td>
+      <td data-st="總結與備註"><input data-nt style="width:180px;text-align:left" value="${esc(p.notes || '')}" placeholder="例：向左轉身時重心偏高"></td>
+      <td data-st="總結與備註"><input data-cmt style="width:180px;text-align:left" value="${esc(p.comment || '')}" placeholder="只有教練看得到"></td>
+      <td><button class="b sm" data-rm="${p.athlete_id}">移除</button></td></tr>`).join('')}</tbody></table></div>
+    <div id="motiPane"></div>
+  </div>
+
+  <div class="card">
+    <h2>團體分析（教練會看到）</h2>
+    <label>優勢<textarea id="sStr">${esc(sess.strengths || '')}</textarea></label>
+    <label style="margin-top:8px">劣勢<textarea id="sWeak">${esc(sess.weaknesses || '')}</textarea></label>
+    <label style="margin-top:8px">可加強方向<textarea id="sRec">${esc(sess.recommendations || '')}</textarea></label>
+    <button class="b p" id="saveAna" style="margin-top:10px">儲存分析</button>
+  </div>`;
+
+  $('#expSess').onclick = () => exportSessions([sess], sess.title);
+  const refresh = () => { if (!leaveOk()) return; renderSessionDetail(S.sessions.find(s => s.id === sess.id)); };
+
+  // 個人三欄總結（選手版、教練版都會看到）
+  document.querySelectorAll('[data-sum]').forEach(btn => btn.onclick = () => {
+    const p = rowsAth.find(x => x.athlete_id === btn.dataset.sum), sm = p.summary || {};
+    $('#motiPane').innerHTML = `<div class="card modal" style="margin-top:12px">
+      <div class="row" style="justify-content:space-between"><h2 style="margin:0">${esc(p.a.name)}　個人總結</h2><button class="b sm" id="smX">關閉</button></div>
+      <p class="mute">選手版和教練版都會顯示。一行寫一點，報告會自動排成條列。可以先按「依數據自動帶入」，再修改成你的說法。沒填的話，報告會顯示系統自動整理的版本。</p>
+      <div class="ana">
+        <label>優勢<textarea id="smS" rows="4">${esc(sm.strengths || '')}</textarea></label>
+        <label>待加強<textarea id="smW" rows="4">${esc(sm.weaknesses || '')}</textarea></label>
+        <label>可加強方向<textarea id="smR" rows="4">${esc(sm.recs || '')}</textarea></label></div>
+      <div class="row" style="margin-top:10px"><button class="b" id="smAuto">依數據自動帶入</button><button class="b p" id="smSave">儲存總結</button></div></div>`;
+    $('#smX').onclick = () => $('#motiPane').innerHTML = '';
+    $('#motiPane').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    $('#smAuto').onclick = async () => {
+      const v = Object.fromEntries(results.filter(r => r.athlete_id === p.athlete_id).map(r => [r.item_code, +r.value]));
+      const an = await analyze(p.a, p, sess, v, false), au = autoSummary(p.a, an, v, p, sess, true);   // 存下來的總結選手也會看到，用選手看得懂的項目
+      $('#smS').value = au.strengths; $('#smW').value = au.weaknesses; $('#smR').value = au.recs;
+      toast('已帶入，請確認後儲存（數據要先儲存才會反映）');
+    };
+    $('#smSave').onclick = async () => {
+      const summary = { strengths: $('#smS').value.trim(), weaknesses: $('#smW').value.trim(), recs: $('#smR').value.trim() };
+      await q(sb.from('session_participants').update({ summary: summary.strengths || summary.weaknesses || summary.recs ? summary : null }).eq('session_id', sess.id).eq('athlete_id', p.athlete_id));
+      toast('已儲存個人總結'); refresh();
+    };
+  });
+
+  // Moti 體態判讀輸入（8 項；三項指數在上方表格輸入）
+  document.querySelectorAll('[data-moti]').forEach(btn => btn.onclick = () => {
+    const p = rowsAth.find(x => x.athlete_id === btn.dataset.moti), pend = S.motiPend?.[p.athlete_id], cur = (pend || p.moti)?.items || {};
+    $('#motiPane').innerHTML = `<div class="card modal" style="margin-top:12px">
+      <div class="row" style="justify-content:space-between"><h2 style="margin:0">${esc(p.a.name)}　Moti 體態判讀</h2><button class="b sm" id="mtX">關閉</button></div>
+      <p class="mute">照 Moti 報告填「維持／警惕／危險」，有方向或左右的一起選。三項指數（體態風險、核心、平衡）請填在上方表格。</p>
+      <table><tbody>${MOTI8.map(m => { const e = cur[m.k] || {};
+        return `<tr data-mk="${m.k}"><td>${esc(m.label)}</td>
+          <td><select data-lv>${MOTI_LV.map((t, i) => `<option value="${i}" ${(e.lv || 0) === i ? 'selected' : ''}>${t}</option>`).join('')}</select></td>
+          <td>${m.dirs ? `<select data-dir>${m.dirs.map(d => `<option value="${d[0]}" ${e.dir === d[0] ? 'selected' : ''}>${d[1]}</option>`).join('')}</select>` : ''}
+              ${m.side ? `<select data-side><option value="">—</option>${m.side.map(d => `<option ${e.side === d ? 'selected' : ''}>${d}</option>`).join('')}</select>` : ''}</td></tr>`; }).join('')}</tbody></table>
+      <label style="margin-top:8px">備註<input id="mtNote" value="${esc((pend || p.moti)?.note || '')}" placeholder="例如：右膝曾受傷"></label>
+      <div class="row" style="margin-top:10px"><button class="b p" id="mtSave">儲存體態判讀</button><button class="b" id="mtClear">清除這位選手的判讀</button></div></div>`;
+    $('#mtX').onclick = () => $('#motiPane').innerHTML = '';
+    $('#motiPane').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const saveM = async moti => {
+      if (S.dirty){ (S.motiPend ||= {})[p.athlete_id] = moti; $('#motiPane').innerHTML = ''; btn.textContent = (moti ? (Object.values(moti.items).filter(e => e.lv > 0).length ? `⚠ ${Object.values(moti.items).filter(e => e.lv > 0).length} 項` : '✓ 正常') : '輸入') + '（未存）'; toast('表格還有沒存的數據，體態會和「儲存數據」一起存'); return; }
+      await q(sb.from('session_participants').update({ moti }).eq('session_id', sess.id).eq('athlete_id', p.athlete_id)); toast('已儲存體態判讀'); refresh(); };
+    $('#mtSave').onclick = () => {
+      const items = {};
+      document.querySelectorAll('#motiPane [data-mk]').forEach(tr => { const e = { lv: +tr.querySelector('[data-lv]').value };
+        const d = tr.querySelector('[data-dir]'), sd = tr.querySelector('[data-side]'); if (d) e.dir = d.value; if (sd && sd.value) e.side = sd.value; items[tr.dataset.mk] = e; });
+      saveM({ items, note: $('#mtNote').value.trim() || null });
+    };
+    $('#mtClear').onclick = () => { if (confirm('清除這位選手本次的體態判讀？')) saveM(null); };
+  });
+
+  $('#pubBtn').onclick = async () => {
+    if (!pub && !confirm('發布後，負責的教練和已綁定的選手就看得到這次的數據與分析。確定發布？')) return;
+    await q(sb.from('test_sessions').update({ status: pub ? 'draft' : 'published', published_at: pub ? null : new Date().toISOString() }).eq('id', sess.id));
+    await loadAll(); renderSessions(); toast(pub ? '已改回草稿' : '已發布');
+  };
+  $('#delSess').onclick = async () => {
+    if (!confirm('確定刪除整個場次？所有數據會一起刪除，無法復原。')) return;
+    await q(sb.from('test_sessions').delete().eq('id', sess.id)); S.selSession = null; await loadAll(); renderSessions();
+  };
+  const addP = $('#addAllP');
+  if (addP) addP.onclick = async () => {
+    const recs = orgAths.filter(a => !partIds.has(a.id)).map(a => ({ session_id: sess.id, athlete_id: a.id, grade: gradeAt(a.birth_date, sess.test_date) }));
+    await q(sb.from('session_participants').insert(recs)); refresh();
+  };
+  document.querySelectorAll('[data-rm]').forEach(b => b.onclick = async () => {
+    if (!confirm('從這個場次移除這位選手？他在本場次的數據會一起刪除。')) return;
+    await q(sb.from('session_participants').delete().eq('session_id', sess.id).eq('athlete_id', b.dataset.rm)); refresh();
+  });
+  $('#addItem').onchange = e => {
+    if (!e.target.value) return;
+    S._extraItems = S._extraItems || {}; (S._extraItems[sess.id] = S._extraItems[sess.id] || []).push(e.target.value); refresh();
+  };
+
+  // 測站切換
+  document.querySelectorAll('#stBar [data-st]').forEach(b => b.onclick = () => { S.entrySt = b.dataset.st;
+    document.querySelectorAll('#stBar button').forEach(x => x.classList.toggle('on', x === b));
+    $('#stStyle').textContent = b.dataset.st === '全部' ? '' : `.grid [data-st]:not([data-st="${b.dataset.st}"]){display:none}`; });
+  const visibleIn = r => [...document.querySelectorAll(`.grid input[data-r="${r}"]`)].filter(x => x.offsetParent !== null);
+  document.querySelectorAll('.grid input[data-c]').forEach(inp => {
+    inp.addEventListener('input', () => { S.dirty = true; inp.classList.toggle('oor', outOfRange(inp.dataset.c, inp.value.trim())); });
+    // Enter：跳到下一位選手的同一格
+    inp.addEventListener('keydown', e => { if (e.key !== 'Enter' || e.isComposing) return; e.preventDefault();
+      const nx = document.querySelector(`.grid input[data-r="${+inp.dataset.r + (e.shiftKey ? -1 : 1)}"][data-ci="${inp.dataset.ci}"]`); if (nx){ nx.focus(); nx.select(); } });
+    // 貼上一整塊（只填目前看得到的欄位）
+    inp.addEventListener('paste', e => {
+      const txt = (e.clipboardData || window.clipboardData).getData('text');
+      if (!/[\t\n]/.test(txt.trim())) return;
+      e.preventDefault();
+      const r0 = +inp.dataset.r, start = visibleIn(r0).indexOf(inp);
+      txt.replace(/\r/g, '').replace(/\n$/, '').split('\n').forEach((line, dr) => { const row = visibleIn(r0 + dr); line.split('\t').forEach((v, dc) => {
+        const t = row[start + dc]; if (t){ t.value = v.trim(); t.classList.toggle('oor', outOfRange(t.dataset.c, t.value)); } }); });
+      S.dirty = true; toast('已貼上，記得按「儲存數據」');
+    });
+  });
+  document.querySelectorAll('.grid [data-nt], .grid [data-cmt], .grid [data-grade]').forEach(x => x.addEventListener('input', () => { S.dirty = true; }));
+
+  $('#motiIn').onclick = () => openMotiInbox(sess, rowsAth);
+  $('#impFile').onchange = e => { if (e.target.files[0]) openImport(e.target.files[0], rowsAth); e.target.value = ''; };
+
+  $('#saveGrid').onclick = async () => {
+    const upserts = [], deletes = [], parts2 = [], bad = [];
+    document.querySelectorAll('.grid tbody tr').forEach(tr => {
+      const a = tr.dataset.a;
+      // 這位選手目前的所有數值（含不在表格上的），用來算衍生指標
+      const cur = Object.fromEntries(results.filter(r => r.athlete_id === a && !itemOf(r.item_code)?.derived).map(r => [r.item_code, +r.value]));
+      tr.querySelectorAll('input[data-c]').forEach(inp => { const t = inp.value.trim().replace(/,/g, ''); if (t === '') delete cur[inp.dataset.c]; else if (!isNaN(+t)) cur[inp.dataset.c] = +t; });
+      Object.entries(computeDerived(cur, S.athletes.find(x => x.id === a))).forEach(([c, v]) => {
+        if (!itemOf(c)?.derived) return;   // 只更新「自動計算」的項目
+        if (v !== null && isFinite(v)) upserts.push({ session_id: sess.id, athlete_id: a, item_code: c, value: +v.toFixed(4) });
+        else if (val(a, c) !== '') deletes.push({ a, c });
+      });
+      parts2.push({ session_id: sess.id, athlete_id: a, grade: +tr.querySelector('[data-grade]').value || null, comment: tr.querySelector('[data-cmt]').value.trim() || null, notes: tr.querySelector('[data-nt]').value.trim() || null, ...(S.motiPend?.[a] ? { moti: S.motiPend[a] } : {}) });
+      tr.querySelectorAll('input[data-c]').forEach(inp => {
+        const v = inp.value.trim().replace(/,/g, '');
+        if (v === '') { if (val(a, inp.dataset.c) !== '') deletes.push({ a, c: inp.dataset.c }); return; }
+        if (isNaN(+v)) { bad.push(v); inp.style.borderColor = 'red'; return; }
+        upserts.push({ session_id: sess.id, athlete_id: a, item_code: inp.dataset.c, value: +v });
+      });
+    });
+    if (bad.length) return toast('有非數字的格子（紅框），請修正');
+    const oor = document.querySelectorAll('.grid input.oor').length;
+    if (oor && !confirm(`有 ${oor} 格超出常見範圍（橘色），可能打錯了。確定要照這樣儲存？`)) return;
+    $('#saveGrid').disabled = true;
+    try {
+      await q(sb.from('session_participants').upsert(parts2));
+      if (upserts.length) await q(sb.from('results').upsert(upserts));
+      for (const d of deletes) await q(sb.from('results').delete().eq('session_id', sess.id).eq('athlete_id', d.a).eq('item_code', d.c));
+      S.dirty = false; S.motiPend = {}; toast('已儲存（含自動計算的指標）'); Object.keys(NC).forEach(k => delete NC[k]); refresh();
+    } finally { $('#saveGrid').disabled = false; }
+  };
+  $('#saveAna').onclick = async () => {
+    await q(sb.from('test_sessions').update({ strengths: $('#sStr').value.trim() || null, weaknesses: $('#sWeak').value.trim() || null, recommendations: $('#sRec').value.trim() || null }).eq('id', sess.id));
+    await loadAll(); toast('已儲存分析');
+  };
+}
+
+// ====== 匯入 Excel / CSV ======
+// 常見欄位名稱 → 項目代碼（InBody、ForceMate 等）。對不到的可以在畫面上手動選
+const ALIAS = {   // 越具體的放越前面（「jump height」要先於「height」）
+  cmjH: ['jump height', '跳躍高度', '跳跃高度', 'cmj height', '跳高'], cmjFt: ['flight time', '滯空時間', '滞空时间', '滯空'],
+  cmjRsi: ['mrsi', 'rsimod', 'rsi mod', 'rsi-mod', 'rsi'], cmjPow: ['peak power', '峰值功率', '最大功率'],
+  smmi: ['smi', 'smmi', '骨骼肌質量指數', '四肢骨骼肌指數'], fatMass: ['體脂肪重', '體脂肪量', 'body fat mass', 'bfm'], waist: ['腰圍', 'waist'],
+  height: ['身高', 'height'], weight: ['體重', 'weight', 'body weight'],
+  fat: ['體脂肪率', '體脂率', 'pbf', 'percent body fat', 'body fat %', 'body fat(%)'],
+  smm: ['骨骼肌重', '骨骼肌量', 'smm', 'skeletal muscle mass'],
+  gripR1: ['右手握力', '右手', 'right grip', 'grip r', 'grip right'], gripL1: ['左手握力', '左手', 'left grip', 'grip l', 'grip left'],
+  agiR1: ['向右起跑 1', '向右起跑1', '先往右 1', 'right 1'], agiR2: ['向右起跑 2', '向右起跑2', '先往右 2', 'right 2'],
+  agiL1: ['向左起跑 1', '向左起跑1', '先往左 1', 'left 1'], agiL2: ['向左起跑 2', '向左起跑2', '先往左 2', 'left 2'],
+  spr1: ['10m', '10公尺', '10 m', 'sprint'],
+};
+let XLSX_LOADING;
+function loadXLSX(){
+  if (window.XLSX) return Promise.resolve();
+  return XLSX_LOADING ||= new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js'; s.onload = ok; s.onerror = () => no(new Error('無法載入 Excel 讀取工具，請檢查網路')); document.head.appendChild(s); });
+}
+const norm = s => String(s ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
+const nameKey = s => String(s ?? '').replace(/\s/g, '');
+const parseNum = x => { const m = String(x ?? '').replace(/,/g, '').trim().match(/^-?\d+(\.\d+)?/); return m ? +m[0] : NaN; };   // 「5.21s」「45 kg」也讀得懂
+function guessItem(h){
+  const n = norm(h); if (!n) return '';
+  if (/備註|note|remark/.test(n)) return '__note';
+  for (const it of S.items) if (n === norm(it.name) || n === it.code) return it.code;
+  for (const [c, al] of Object.entries(ALIAS)) if (S.items.find(i => i.code === c && !i.derived) && al.some(a => n === a || (a.length >= 3 && n.includes(a)))) return c;
+  return '';
+}
+async function openImport(file, rowsAth){
+  const pane = $('#impPane');
+  pane.innerHTML = '<div class="card modal mute">讀取中…</div>';
+  let rows;
+  try {
+    await loadXLSX();
+    const buf = await file.arrayBuffer();
+    let wb;
+    if (/\.csv$/i.test(file.name)){
+      // CSV 編碼：先試 UTF-8，失敗就用 Big5（台灣 Excel 另存 CSV 常見）
+      let text; try { text = new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch { text = new TextDecoder('big5').decode(buf); }
+      wb = XLSX.read(text.replace(/^\uFEFF/, ''), { type: 'string', raw: true });
+    } else wb = XLSX.read(buf, { cellDates: true });
+    rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: '' });
+  } catch (e){ pane.innerHTML = `<div class="card modal">讀取失敗：${esc(e.message)}</div>`; return; }
+  rows = rows.filter(r => r.some(c => String(c).trim() !== ''));
+  if (rows.length < 2){ pane.innerHTML = '<div class="card modal">檔案裡沒有資料</div>'; return; }
+  // 標題列：前 10 列中「文字格最多」的那一列
+  let hi = 0, best = -1;
+  rows.slice(0, 10).forEach((r, i) => { const t = r.filter(c => typeof c === 'string' && c.trim() && isNaN(+c)).length; if (t > best){ best = t; hi = i; } });
+  draw(hi);
+
+  function draw(hRow, forceName){
+    const head = rows[hRow].map((h, i) => String(h).trim() || `第${i + 1}欄`);
+    const sig = 'imp:' + head.join('|');
+    let saved = null; try { saved = JSON.parse(localStorage.getItem(sig)); } catch {}
+    const names = new Set(rowsAth.map(p => nameKey(p.a.name)));
+    const nameCol = forceName ?? saved?.nameCol ?? head.findIndex((h, i) => /姓名|名字|name|id/i.test(h) && rows.slice(hRow + 1).some(r => names.has(nameKey(r[i])))) ;
+    const nameColF = nameCol >= 0 ? nameCol : head.findIndex((_, i) => rows.slice(hRow + 1).some(r => names.has(nameKey(r[i]))));
+    const map = head.map((h, i) => saved?.map?.[i] ?? guessItem(h));
+    const opt = sel => `<option value="">— 不匯入 —</option><option value="__note" ${sel === '__note' ? 'selected' : ''}>→ 檢測備註</option>` + S.items.filter(i => i.active && !i.derived).map(i => `<option value="${i.code}" ${i.code === sel ? 'selected' : ''}>${esc(i.name)}</option>`).join('');
+    pane.innerHTML = `<div class="card modal">
+      <div class="row" style="justify-content:space-between"><h2 style="margin:0">匯入：${esc(file.name)}</h2><button class="b sm" id="impX">取消</button></div>
+      <div class="row" style="margin:12px 0">
+        <label>標題在第幾列<select id="impH">${rows.slice(0, 10).map((r, i) => `<option value="${i}" ${i === hRow ? 'selected' : ''}>第 ${i + 1} 列：${esc(r.slice(0, 4).join('、').slice(0, 30))}</option>`).join('')}</select></label>
+        <label>哪一欄是姓名<select id="impN">${head.map((h, i) => `<option value="${i}" ${i === nameColF ? 'selected' : ''}>${esc(h)}</option>`).join('')}</select></label>
+        <label>同一人有多筆時<select id="impAgg"><option value="max">取最大值</option><option value="min">取最小值（秒數類）</option><option value="avg">取平均</option><option value="last">取最後一筆</option></select></label>
+      </div>
+      <p class="mute">請確認每一欄要對應到哪個檢測項目（系統已自動猜測，下次匯入同格式的檔案會記住你的設定）。對應到「第 1 次」的項目（握力、衝刺），同一人有好幾列時會依序填入第 1、2、3 次。</p>
+      <div style="overflow-x:auto"><table><thead><tr><th>檔案欄位</th><th>範例值</th><th>對應項目</th></tr></thead><tbody>
+      ${head.map((h, i) => i === nameColF ? '' : `<tr><td>${esc(h)}</td><td class="mute">${esc(String(rows[hRow + 1]?.[i] ?? '').slice(0, 20))}</td><td><select data-m="${i}">${opt(map[i])}</select></td></tr>`).join('')}
+      </tbody></table></div>
+      <button class="b p" id="impGo" style="margin-top:12px">填入表格</button> <span class="mute">填入後請檢查，再按「儲存數據」</span>
+      <div id="impMsg" style="margin-top:10px"></div></div>`;
+    $('#impX').onclick = () => pane.innerHTML = '';
+    $('#impH').onchange = e => draw(+e.target.value);
+    $('#impN').onchange = e => draw(hRow, +e.target.value);
+    $('#impGo').onclick = () => {
+      const nc = +$('#impN').value, agg = $('#impAgg').value;
+      const m = head.map((_, i) => document.querySelector(`[data-m="${i}"]`)?.value || '');
+      try { localStorage.setItem(sig, JSON.stringify({ nameCol: nc, map: m })); } catch {}
+      const vals = {}, notes = {}, unmatched = new Set();   // vals[athleteId][code] = [數值…]
+      rows.slice(hRow + 1).forEach(r => {
+        const nm = nameKey(r[nc]); if (!nm) return;
+        const p = rowsAth.find(p => nameKey(p.a.name) === nm);
+        if (!p){ unmatched.add(String(r[nc]).trim()); return; }
+        m.forEach((code, i) => {
+          if (!code || i === nc) return;
+          if (code === '__note'){ const t = String(r[i] ?? '').trim(); if (t) ((notes[p.athlete_id] ||= [])).push(t); return; }
+          const v = parseNum(r[i]);
+          if (String(r[i]).trim() === '' || isNaN(v)) return;
+          ((vals[p.athlete_id] ||= {})[code] ||= []).push(v);
+        });
+      });
+      const pick = a => agg === 'max' ? Math.max(...a) : agg === 'min' ? Math.min(...a) : agg === 'avg' ? a.reduce((s, x) => s + x, 0) / a.length : a[a.length - 1];
+      let filled = 0; const missingCols = new Set();
+      const put = (aid, code, v) => { const inp = document.querySelector(`.grid tr[data-a="${aid}"] input[data-c="${code}"]`);
+        if (!inp){ missingCols.add(itemOf(code)?.name || code); return; }
+        const it = itemOf(code); inp.value = +v.toFixed(Math.max(it?.decimals ?? 1, 0) + 1); inp.style.background = '#fef9c3'; inp.classList.toggle('oor', outOfRange(code, inp.value)); filled++; };
+      Object.entries(vals).forEach(([aid, byCode]) => Object.entries(byCode).forEach(([code, arr]) => {
+        // 多次試測的項目（例：測力板每跳一列）：依序填入第 1、2、3 次
+        const tr = TRIALS.find(t => t[1][0] === code);
+        if (tr && arr.length > 1) arr.slice(0, tr[1].length).forEach((v, k) => put(aid, tr[1][k], v));
+        else put(aid, code, pick(arr));
+      }));
+      S.dirty = true;
+      Object.entries(notes).forEach(([aid, arr]) => { const inp = document.querySelector(`.grid tr[data-a="${aid}"] input[data-nt]`); if (inp){ inp.value = [inp.value, ...arr].filter(Boolean).join('；'); inp.style.background = '#fef9c3'; } });
+      $('#impMsg').innerHTML = `<p>✅ 已填入 ${filled} 格${Object.keys(notes).length ? `、${Object.keys(notes).length} 筆備註` : ''}（黃色底），共 ${Object.keys(vals).length} 位選手。</p>`
+        + (unmatched.size ? `<p style="color:var(--warn)">⚠ 找不到這些姓名（可能沒加入本場次，或名字寫法不同）：${[...unmatched].map(esc).join('、')}</p>` : '')
+        + (missingCols.size ? `<p style="color:var(--warn)">⚠ 表格裡沒有這些項目的欄位，請先用「＋ 加入其他項目」加入後再匯入一次：${[...missingCols].map(esc).join('、')}</p>` : '');
+    };
+  }
+}
+
+// ====== Moti 收件資料夾：讀 Moti 報告圖片 → 自動判讀（Tesseract OCR，在瀏覽器裡執行，圖片不上傳、不保存） ======
+// 判讀邏輯移植自曼齡評估系統；資料夾和評估系統共用「Moti收件」，匯入後原始檔移到「已匯入／姓名」
+const TESS = { js: 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js', worker: 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js', core: 'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1', lang: 'https://cdn.jsdelivr.net/npm/@tesseract.js-data/' };
+const MOTI_NAMES = [
+  { re: /腰椎前/, k: 'lord' }, { re: /胸椎後/, k: 'kypho' }, { re: /骨盆後/, k: 'pelvAP', dir: 'ppt' }, { re: /骨盆前/, k: 'pelvAP', dir: 'apt' },
+  { re: /圓肩/, k: 'round' }, { re: /肩膀高|高度差/, k: 'shoulder' }, { re: /骨盆傾斜|骨盆傾/, k: 'pelvis' },
+  { re: /過伸/, k: 'knee', dir: 'hyper' }, { re: /膝關節|屈曲/, k: 'knee', dir: 'kneeFlex' }, { re: /側彎/, k: 'scol' }];
+const MOTI_EXT = [
+  { g: 'core', items: [{ k: 'kneeFront', unit: '°', re: /膝關節正面/ }, { k: 'backFlex', unit: '°', re: /背部過度|過度彎曲/ }, { k: 'trunkLean', unit: '°', re: /上半身/ }, { k: 'armDrop', unit: '°', re: /手.{0,2}下垂/ }, { k: 'kneeSide', unit: '°', re: /膝關節側面/ }] },
+  { g: 'bal', items: [{ k: 'lLR', unit: 'mm', re: /左腳站立左右/ }, { k: 'lAP', unit: 'mm', re: /左腳站立前後/ }, { k: 'rLR', unit: 'mm', re: /右腳站立左右/ }, { k: 'rAP', unit: 'mm', re: /右腳站立前後/ },
+    { k: 'rTime', unit: '秒', re: /右腳.{0,12}時間/ }, { k: 'lTime', unit: '秒', re: /左腳.{0,12}時間/ }] }];
+const BAL_CODE = { rAP: 'balRap', rLR: 'balRml', rTime: 'balRt', lAP: 'balLap', lLR: 'balLml', lTime: 'balLt' };
+let ocrW = null, ocrD = null, ocrL = null;
+const loadJS = src => new Promise((ok, no) => { if (window.Tesseract) return ok(); const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = () => no(new Error('無法載入文字辨識工具，請檢查網路')); document.head.appendChild(sc); });
+async function ocrInit(){
+  if (ocrW && ocrD && ocrL) return;
+  await loadJS(TESS.js);
+  const opt = l => ({ workerPath: TESS.worker, corePath: TESS.core, langPath: TESS.lang + l + '/4.0.0_best_int' });
+  [ocrW, ocrD, ocrL] = await Promise.all([Tesseract.createWorker('chi_tra', 1, opt('chi_tra')), Tesseract.createWorker('eng', 1, opt('eng')), Tesseract.createWorker('chi_tra', 1, opt('chi_tra'))]);
+  await Promise.all([ocrD.setParameters({ tessedit_char_whitelist: '0123456789°', tessedit_pageseg_mode: '7' }), ocrL.setParameters({ tessedit_char_whitelist: '維持警惕危險', tessedit_pageseg_mode: '7' })]);
+}
+async function blobToCanvas(b){ const bm = await createImageBitmap(b); const c = document.createElement('canvas'); c.width = bm.width; c.height = bm.height; c.getContext('2d').drawImage(bm, 0, 0); return c; }
+function cropDigits(src, x0, y0, x1, y1, k = 3){
+  const w = Math.max(1, Math.round(x1 - x0)), h = Math.max(1, Math.round(y1 - y0)), c = document.createElement('canvas'); c.width = w * k; c.height = h * k;
+  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(src, x0, y0, w, h, 0, 0, w * k, h * k);
+  const im = g.getImageData(0, 0, c.width, c.height), d = im.data;
+  for (let i = 0; i < d.length; i += 4){ const r = d[i], gg = d[i + 1], bb = d[i + 2], mx = Math.max(r, gg, bb), mn = Math.min(r, gg, bb), lum = 0.3 * r + 0.59 * gg + 0.11 * bb;
+    const v = (lum < 150 || (mx - mn > 70 && lum < 200)) ? 0 : 255; d[i] = d[i + 1] = d[i + 2] = v; }
+  g.putImageData(im, 0, 0); return c;
+}
+const readNum = async c => { const t = ((await ocrD.recognize(c)).data.text || '').replace(/\s/g, ''); const m = t.match(/\d{1,3}/); return m ? parseInt(m[0], 10) : null; };
+const readLvl = async c => { const t = ((await ocrL.recognize(c)).data.text || '').replace(/\s/g, ''); return /危|險/.test(t) ? 2 : /警|惕/.test(t) ? 1 : /維|持/.test(t) ? 0 : null; };
+const readTicks = async c => (((await ocrD.recognize(c)).data.text || '').match(/\d+/g) || []).map(x => parseInt(x, 10));
+async function ocrExt(R, cv, r, lines, W, H, F){
+  const titles = [];
+  lines.forEach(l => { if (!/^[0-9@©®O]/.test(l.t) && !/(危險|警惕|維持)$/.test(l.t)) return; if (!/危險|警惕|維持/.test(l.t) && !/^[0-9@©®]/.test(l.t)) return;
+    const it = R.items.find(x => x.re.test(l.t)); if (it && !titles.some(t => t.it.k === it.k)) titles.push({ it, y: l.y0 }); });
+  titles.sort((a, b) => a.y - b.y);
+  const jobs = titles.map(async (tt, i) => {
+    const yEnd = i + 1 < titles.length ? titles[i + 1].y : H, txt = lines.filter(l => l.y0 >= tt.y - 4 && l.y0 < yEnd).map(l => l.t).join('|');
+    const lm = txt.match(/危險|警惕|維持/), lvl = lm ? (lm[0] === '危險' ? 2 : lm[0] === '警惕' ? 1 : 0) : null; let v = null, m;
+    if (tt.it.unit === 'mm' && (m = txt.match(/(\d{1,3})mm/i))) v = parseInt(m[1], 10);
+    if (tt.it.unit === '秒' && (m = txt.match(/(\d{1,2})\/10/))) v = parseInt(m[1], 10);
+    const sec = tt.it.unit === '秒', cx0 = sec ? 0.55 * W : R.g === 'core' ? 0.69 * W : 0.5 * W, cx1 = R.g === 'core' ? 0.99 * W : 0.76 * W;
+    if (v == null) v = await readNum(cropDigits(cv, cx0, tt.y + (sec ? 0.07 : 0.03) * W, cx1, Math.min(H, tt.y + (sec ? 0.16 : R.g === 'core' ? 0.078 : 0.066) * W)));
+    if (v != null && v > 400) v = null;
+    if (!F.it[tt.it.k]) F.it[tt.it.k] = { v, lvl };
+  });
+  const iw = (r.data.words || []).find(w => /指數/.test(w.text || '') && w.bbox.x0 > 0.6 * W);
+  if (iw) jobs.push(readNum(cropDigits(cv, 0.66 * W, iw.bbox.y1 + 0.008 * H, 0.83 * W, Math.min(H, iw.bbox.y1 + 0.075 * H), 1)).then(v => { if (v != null && v <= 100) F.idx = v; }));
+  await Promise.all(jobs);
+}
+// 一位選手的報告圖片 → { items: 體態 8 項, risk, core, bal: { idx, it } }
+async function motiOCR(blobs){
+  await ocrInit();
+  const found = {}, ext = { core: { it: {} }, bal: { it: {} } }; let risk = null;
+  for (const b of blobs){
+    const cv = await blobToCanvas(b), W = cv.width, H = cv.height, r = await ocrW.recognize(cv);
+    const lines = (r.data.lines || []).map(l => ({ t: (l.text || '').replace(/\s/g, ''), y0: l.bbox.y0, y1: l.bbox.y1, x0: l.bbox.x0 })), all = lines.map(l => l.t).join('|');
+    const R = MOTI_EXT.find(R => (R.g === 'core' && /核心功能/.test(all)) || (R.g === 'bal' && /平衡能力/.test(all)) || R.items.filter(it => it.re.test(all)).length >= 2);
+    if (R && !/風險排名報告/.test(all)){ await ocrExt(R, cv, r, lines, W, H, ext[R.g]); continue; }
+    const titles = [];
+    lines.forEach(l => { if (!/(1st|2nd|3rd|[4-9]th)/i.test(l.t) && !/^\d?(st|nd|rd|th)/i.test(l.t)) return; const nm = MOTI_NAMES.find(n => n.re.test(l.t)); if (nm) titles.push({ n: nm, y: l.y0 }); });
+    const jobs = titles.map(async (tt, i) => {
+      const yEnd = i + 1 < titles.length ? titles[i + 1].y : H; let lvl = null;
+      lines.filter(l => l.y0 >= tt.y && l.y0 < yEnd).some(l => { const m = l.t.match(/程度(.{0,3})/); if (!m) return false; lvl = /危/.test(m[1]) ? 2 : /警|惕/.test(m[1]) ? 1 : /維|持/.test(m[1]) ? 0 : null; return lvl != null; });
+      const lv = await readLvl(cropDigits(cv, 0.58 * W, tt.y + 0.018 * W, 0.665 * W, Math.min(H, tt.y + 0.062 * W))); if (lv != null) lvl = lv;
+      let dg = await readNum(cropDigits(cv, 0.37 * W, tt.y + 0.06 * W, 0.66 * W, Math.min(H, tt.y + 0.106 * W)));
+      const tk = (await readTicks(cropDigits(cv, 0.37 * W, tt.y + 0.142 * W, 0.66 * W, Math.min(H, tt.y + 0.172 * W)))).filter(x => x < 200);
+      if (tk.length >= 4){ const t3 = tk[tk.length - 1]; if (dg != null && dg > t3 * 1.6 && dg % 10 === 0 && dg >= 10) dg = dg / 10; if (dg != null && lvl == null) lvl = dg <= tk[1] ? 0 : dg <= tk[2] ? 1 : 2; }
+      if (!found[tt.n.k]) found[tt.n.k] = { lv: lvl ?? 0, ...(tt.n.dir ? { dir: tt.n.dir } : {}) };
+    });
+    const rw = (r.data.words || []).find(w => /指數|風險/.test(w.text || '') && w.bbox.x0 > 0.6 * W);
+    if (rw) jobs.push(readNum(cropDigits(cv, 0.70 * W, rw.bbox.y1 + 4, 0.90 * W, Math.min(H, rw.bbox.y1 + 0.05 * H))).then(v => { if (v != null && v <= 100) risk = v; }));
+    await Promise.all(jobs);
+  }
+  return { items: found, risk, core: ext.core, bal: ext.bal };
+}
+// Moti 匯出的檔名：姓名__編號_2026_12_10_PM3_05__報告種類_1.png
+function parseMotiName(fn){
+  const m = fn.match(/^(.+?)__\d+_(\d{4})_(\d{1,2})_(\d{1,2})_(AM|PM)?(\d{1,2})_(\d{2})__(.+?)_(\d+)\.(png|jpe?g)$/i);
+  return m ? { name: m[1].replace(/\s/g, ''), date: `${m[2]}-${m[3].padStart(2, '0')}-${m[4].padStart(2, '0')}`, type: m[8] } : null;
+}
+// 記住上次選的資料夾（瀏覽器的 IndexedDB），下次不用重選
+const idb = (mode, fn) => new Promise((ok, no) => { const r = indexedDB.open('athlete-platform', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv');
+  r.onsuccess = () => { const tx = r.result.transaction('kv', mode), st = tx.objectStore('kv'), q2 = fn(st); q2.onsuccess = () => ok(q2.result); q2.onerror = () => no(q2.error); }; r.onerror = () => no(r.error); });
+async function listImgs(dir, depth = 0){
+  const out = [];
+  for await (const h of dir.values()){
+    if (h.kind === 'file' && /\.(png|jpe?g)$/i.test(h.name)){ h.__parent = dir; out.push(h); }
+    else if (h.kind === 'directory' && h.name !== '已匯入' && depth < 3) out.push(...await listImgs(h, depth + 1));
+  }
+  return out;
+}
+async function openMotiInbox(sess, rowsAth){
+  const pane = $('#impPane');
+  let dir = null, files = [];
+  if (window.showDirectoryPicker){
+    try { dir = await idb('readonly', st => st.get('motiDir')); } catch {}
+    try {
+      if (dir && (await dir.requestPermission({ mode: 'readwrite' })) !== 'granted') dir = null;
+      if (!dir){ toast('請選「Moti收件」資料夾'); dir = await window.showDirectoryPicker({ id: 'moti-inbox', mode: 'readwrite' }); try { await idb('readwrite', st => st.put(dir, 'motiDir')); } catch {} }
+      pane.innerHTML = '<div class="card modal mute">讀取資料夾中…</div>';
+      files = await Promise.all((await listImgs(dir)).map(async h => ({ h, f: await h.getFile() })));
+    } catch (e){ if (e.name !== 'AbortError') pane.innerHTML = `<div class="card modal">無法讀取資料夾：${esc(e.message)}</div>`; return; }
+  } else {
+    // 平板、Safari 沒有資料夾權限：改成一次選多張圖片
+    files = await new Promise(ok => { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.multiple = true; inp.onchange = () => ok([...inp.files].map(f => ({ f }))); inp.click(); });
+    if (!files.length) return;
+  }
+  const names = new Map(rowsAth.map(p => [nameKey(p.a.name), p]));
+  const groups = {};
+  files.forEach(x => { const pm = parseMotiName(x.f.name); if (!pm) return; const k = pm.name + '|' + pm.date; (groups[k] ||= { ...pm, files: [], types: new Set() }).files.push(x); groups[k].types.add(pm.type); });
+  const list = Object.values(groups).sort((a, b) => b.date.localeCompare(a.date)).map(g => ({ ...g, p: names.get(g.name) }));
+  const mine = list.filter(g => g.p);
+  if (!mine.length){ pane.innerHTML = `<div class="card modal"><div class="row" style="justify-content:space-between"><b>Moti 收件匯入</b><button class="b sm" id="moX">關閉</button></div><p>資料夾裡沒有這場參加選手的 Moti 報告（共 ${list.length} 份報告${list.length ? '：' + esc(list.slice(0, 8).map(g => g.name).join('、')) : ''}）。檔名要是 Moti 匯出的原檔名。</p></div>`; $('#moX').onclick = () => pane.innerHTML = ''; return; }
+  const far = d => Math.abs(new Date(d) - new Date(sess.test_date)) > 14 * 864e5;
+  pane.innerHTML = `<div class="card modal">
+    <div class="row" style="justify-content:space-between"><h2 style="margin:0">Moti 收件匯入</h2><button class="b sm" id="moX">關閉</button></div>
+    <p class="mute">找到 ${mine.length} 位這場選手的報告。勾選後按「判讀並填入」，系統會讀圖片上的體態等級、三項指數和單腳平衡數值，填進表格（黃底）。第一次使用要下載文字辨識資料，約 30 秒到 1 分鐘。</p>
+    <table><tbody>${mine.map((g, i) => `<tr><td><input type="checkbox" data-mg="${i}" ${far(g.date) ? '' : 'checked'}></td><td>${esc(g.p.a.name)}</td><td>${g.date}${far(g.date) ? ' <span style="color:var(--warn)">和檢測日期差超過 2 週</span>' : ''}</td><td class="mute">${esc([...g.types].join('、'))}（${g.files.length} 張）</td><td data-ms="${i}"></td></tr>`).join('')}</tbody></table>
+    <button class="b p" id="moGo" style="margin-top:10px">判讀並填入</button> <span class="mute">${dir ? '完成後原始檔會移到「已匯入」資料夾。' : ''}填入後請對照 Moti 報告核對，再按「儲存數據」。</span>
+    <div id="moMsg" style="margin-top:8px"></div></div>`;
+  $('#moX').onclick = () => pane.innerHTML = '';
+  pane.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  $('#moGo').onclick = async () => {
+    const pick = mine.filter((_, i) => document.querySelector(`[data-mg="${i}"]`).checked);
+    if (!pick.length) return toast('請勾選選手');
+    $('#moGo').disabled = true; let ok = 0;
+    try {
+      for (const g of pick){
+        const st = document.querySelector(`[data-ms="${mine.indexOf(g)}"]`); st.textContent = '判讀中…';
+        try {
+          const res = await motiOCR(g.files.map(x => x.f).filter(f => f.size >= 150000));   // 小圖是縮圖，略過
+          const aid = g.p.athlete_id, set = (c, v) => { const inp = document.querySelector(`.grid tr[data-a="${aid}"] input[data-c="${c}"]`); if (inp && v != null){ inp.value = v; inp.style.background = '#fef9c3'; inp.classList.toggle('oor', outOfRange(c, String(v))); } };
+          set('motiRisk', res.risk); set('coreIdx', res.core.idx); set('balIdx', res.bal.idx);
+          Object.entries(BAL_CODE).forEach(([k, c]) => set(c, res.bal.it[k]?.v));
+          const n = Object.keys(res.items).length;
+          if (n){ (S.motiPend ||= {})[aid] = { items: { ...(g.p.moti?.items || {}), ...res.items }, note: g.p.moti?.note || null };
+            const bt = document.querySelector(`[data-moti="${aid}"]`); if (bt){ const w = Object.values(S.motiPend[aid].items).filter(e => e.lv > 0).length; bt.textContent = (w ? `⚠ ${w} 項` : '✓ 正常') + '（未存）'; bt.style.background = '#fef9c3'; } }
+          S.dirty = true; ok++;
+          st.textContent = `✓ 體態 ${n} 項${res.risk != null ? '、風險指數' : ''}${Object.keys(res.bal.it).length ? '、單腳平衡' : ''}`;
+          if (dir){   // 原始檔移到「已匯入／姓名」
+            try { const done = await (await dir.getDirectoryHandle('已匯入', { create: true })).getDirectoryHandle(g.name.replace(/[\\/:*?"<>|]/g, '_'), { create: true });
+              for (const x of g.files){ const w = await (await done.getFileHandle(x.h.name, { create: true })).createWritable(); await w.write(x.f); await w.close(); await (x.h.__parent || dir).removeEntry(x.h.name); } } catch {}
+          }
+        } catch (e){ st.textContent = '判讀失敗：' + e.message; }
+      }
+    } finally { $('#moGo').disabled = false; }
+    $('#moMsg').innerHTML = ok ? `<p>✅ 已判讀 ${ok} 位，黃底欄位請對照 Moti 報告核對，有錯直接改，再按「儲存數據」。</p>` : '';
+  };
+}
+
+// ====== 分頁：邀請碼 ======
+async function renderInvites(){
+  const [codes, assigns, access, profiles] = await Promise.all([
+    q(sb.from('invite_codes').select('*').order('created_at', { ascending: false })),
+    q(sb.from('coach_assignments').select('*')),
+    q(sb.from('athlete_access').select('*')),
+    q(sb.from('profiles').select('id,email,display_name')),
+  ]);
+  const who = id => { const p = profiles.find(x => x.id === id); return p ? esc(p.display_name || p.email) + ` <span class="mute">${esc(p.email)}</span>` : id; };
+  const athName = id => S.athletes.find(a => a.id === id)?.name || '';
+  const kindName = { coach: '教練', guardian: '選手', self: '選手' };
+  $('#app').innerHTML = `
+  <div class="card">
+    <h2>產生邀請碼</h2>
+    <p class="mute">把邀請碼傳給對方 → 對方用 Google 登入 → 輸入邀請碼就會自動綁定。邀請碼 30 天內有效；選手碼可用 2 次（選手本人和家長可以各綁一個帳號），教練碼 1 次。</p>
+    <div class="row">
+      <label>類型<select id="ik"><option value="coach">教練</option><option value="guardian">選手</option></select></label>
+      <label id="iOrgL">單位<select id="iOrg">${S.orgs.map(o => `<option value="${o.id}">${esc(o.name)}</option>`).join('')}</select></label>
+      <label id="iSqL">負責組別<select id="iSq"></select></label>
+      <label id="iAthL" style="display:none">選手<select id="iAth"></select></label>
+      <button class="b p" id="mkCode">產生</button>
+    </div>
+    <div id="newCode" style="margin-top:12px"></div>
+  </div>
+  <div class="card">
+    <h2>整隊產生選手邀請碼</h2>
+    <p class="mute">一次替這個單位還沒綁定帳號的選手各產生一組邀請碼，每位都附一則可直接貼到 LINE 的訊息。</p>
+    <div class="row"><label>單位<select id="bOrg">${S.orgs.map(o => `<option value="${o.id}">${esc(o.name)}</option>`).join('')}</select></label>
+      <button class="b p" id="mkAll">產生</button></div>
+    <div id="allCodes" style="margin-top:12px"></div>
+  </div>
+  <div class="card">
+    <h2>邀請碼紀錄</h2>
+    <table><thead><tr><th>邀請碼</th><th>類型</th><th>對象</th><th>已用</th><th>到期</th></tr></thead><tbody>
+    ${codes.map(c => `<tr><td class="code">${c.code}</td><td>${kindName[c.kind]}</td>
+      <td>${c.athlete_id ? esc(athName(c.athlete_id)) : esc(orgName(c.org_id)) + (c.squad_id ? ' · ' + esc(squadName(c.squad_id)) : '（全單位）')}</td>
+      <td>${c.used_count}/${c.max_uses}</td><td>${new Date(c.expires_at).toLocaleDateString('zh-TW')}</td></tr>`).join('') || '<tr><td colspan="5" class="mute">尚無</td></tr>'}
+    </tbody></table>
+  </div>
+  <div class="card">
+    <h2>已綁定的帳號</h2>
+    <h3>教練</h3>
+    <table><tbody>${assigns.map(a => `<tr><td>${who(a.coach_id)}</td><td>${esc(orgName(a.org_id))}${a.squad_id ? ' · ' + esc(squadName(a.squad_id)) : '（全單位）'}</td></tr>`).join('') || '<tr><td class="mute">尚無</td></tr>'}</tbody></table>
+    <h3>選手</h3>
+    <table><tbody>${access.map(a => `<tr><td>${who(a.user_id)}</td><td>${esc(athName(a.athlete_id))}</td><td>${kindName[a.relation]}</td>
+      <td class="mute">${a.consent_at ? '同意書 ' + esc(a.consent_version) + '，' + new Date(a.consent_at).toLocaleDateString('zh-TW') : ''}</td></tr>`).join('') || '<tr><td class="mute">尚無</td></tr>'}</tbody></table>
+  </div>`;
+  const sync = () => {
+    const k = $('#ik').value, org = $('#iOrg').value;
+    $('#iSqL').style.display = k === 'coach' ? '' : 'none';
+    $('#iAthL').style.display = k === 'coach' ? 'none' : '';
+    $('#iSq').innerHTML = '<option value="">全單位</option>' + S.squads.filter(s => s.org_id === org).map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
+    $('#iAth').innerHTML = S.athletes.filter(a => a.org_id === org).map(a => `<option value="${a.id}">${esc(a.name)}</option>`).join('');
+  };
+  $('#ik').onchange = sync; $('#iOrg').onchange = sync; sync();
+  const inviteMsg = (k, code, target) => `您好，這是「運動檢測平台」的${kindName[k]}邀請碼：${code}\n請到 ${location.origin + location.pathname} 用 Google 帳號登入，輸入邀請碼即可查看${k === 'coach' ? '負責選手' : ' ' + target + ' '}的檢測報告（30 天內有效${k === 'guardian' ? '，選手本人和家長可以各用一次' : ''}）。`;
+  $('#mkAll').onclick = async () => {
+    const org = $('#bOrg').value, bound = new Set(access.map(a => a.athlete_id));
+    const list = S.athletes.filter(a => a.org_id === org && !bound.has(a.id)).sort((x, y) => x.name.localeCompare(y.name, 'zh-Hant'));
+    if (!list.length) return toast('這個單位的選手都已經綁定帳號');
+    if (!confirm(`要替 ${list.length} 位選手各產生一組邀請碼？`)) return;
+    $('#mkAll').disabled = true;
+    const out = [];
+    try { for (const a of list) out.push({ a, code: await q(sb.rpc('create_invite', { p_kind: 'guardian', p_athlete: a.id, p_max_uses: 2 })) }); }
+    finally { $('#mkAll').disabled = false; }
+    $('#allCodes').innerHTML = `<table><thead><tr><th>選手</th><th>邀請碼</th><th></th></tr></thead><tbody>${out.map((x, i) => `<tr><td>${esc(x.a.name)}</td><td class="code">${x.code}</td><td><button class="b sm" data-cpi="${i}">複製訊息</button></td></tr>`).join('')}</tbody></table>
+      <button class="b" id="cpAll" style="margin-top:8px">全部複製（一位一段）</button>`;
+    const msgs = out.map(x => inviteMsg('guardian', x.code, x.a.name));
+    document.querySelectorAll('[data-cpi]').forEach(b => b.onclick = () => { navigator.clipboard.writeText(msgs[+b.dataset.cpi]); b.textContent = '✓ 已複製'; });
+    $('#cpAll').onclick = () => { navigator.clipboard.writeText(msgs.join('\n\n')); toast('已複製全部訊息'); };
+    toast(`已產生 ${out.length} 組`);
+  };
+  $('#mkCode').onclick = async () => {
+    const k = $('#ik').value;
+    if (k !== 'coach' && !$('#iAth').value) return toast('請選擇選手');
+    const code = await q(sb.rpc('create_invite', k === 'coach'
+      ? { p_kind: k, p_org: $('#iOrg').value, p_squad: $('#iSq').value || null }
+      : { p_kind: k, p_athlete: $('#iAth').value, p_max_uses: k === 'guardian' ? 2 : 1 }));
+    const target = k === 'coach' ? orgName($('#iOrg').value) : athName($('#iAth').value);
+    const msg = inviteMsg(k, code, target);
+    $('#newCode').innerHTML = `<div class="card" style="background:var(--pri2);margin:0"><div class="code" style="font-size:24px">${code}</div>
+      <textarea id="msg" style="margin-top:8px">${esc(msg)}</textarea><button class="b sm" id="cp">複製訊息</button></div>`;
+    $('#cp').onclick = () => { navigator.clipboard.writeText(msg); toast('已複製，可以直接貼到 LINE'); };
+  };
+}
+
+// ====== 分頁：專項設定（勾選測驗項目＋每項的比較標準） ======
+const STATIONS = ['InBody＋身高', '握力', 'Moti Physio', 'Force plate CMJ', '5-10-5 敏捷', '10 m 衝刺'];
+function renderItems(){
+  $('#app').innerHTML = `
+  <div class="card" id="batCard"></div>
+  <div class="card"><details id="normDet"><summary style="cursor:pointer"><b>歷年累積常模</b> <span class="mute">（只有你看得到，不出現在報告；每位選手只算最近一次）</span></summary><div id="normBody" class="mute" style="margin-top:8px">載入中…</div></details></div>
+  <div class="card">
+    <details><summary style="cursor:pointer"><b>檢測項目庫</b> <span class="mute">（新增項目時才需要打開）</span></summary>
+    <p class="mute">新項目建好後，到上方專項設定勾選才會出現在檢測表。停用的項目不會出現在勾選清單，但舊資料保留。</p>
+    <table><thead><tr><th>檢測站</th><th>名稱</th><th>單位</th><th>類別</th><th>方向</th><th>狀態</th></tr></thead><tbody>
+    ${[...S.items].sort((x, y) => (y.active - x.active) || STATIONS.indexOf(x.station) - STATIONS.indexOf(y.station)).map(i => `<tr class="${i.active ? '' : 'mute'}"><td>${esc(i.station || '其他')}</td><td>${esc(i.name)}</td><td>${esc(i.unit || '')}</td><td>${esc(i.category || '')}</td>
+      <td>${{ lower: '越低越好', higher: '越高越好', none: '不分好壞' }[i.direction]}${i.derived ? ' <span class="tag">自動計算</span>' : ''}</td>
+      <td><button class="b sm" data-act="${i.code}">${i.active ? '使用中' : '已停用'}</button></td></tr>`).join('')}
+    </tbody></table>
+    <h3>新增項目</h3>
+    <div class="row">
+      <input id="iCode" placeholder="代碼（英文，例：lunge）" style="width:150px">
+      <input id="iName" placeholder="名稱">
+      <input id="iUnit" placeholder="單位" style="width:70px">
+      <input id="iSt" list="stList" placeholder="檢測站" style="width:130px"><datalist id="stList">${STATIONS.map(x => `<option value="${x}">`).join('')}</datalist>
+      <select id="iCat">${CATEGORIES.map(c => `<option>${c}</option>`).join('')}</select>
+      <select id="iDir"><option value="higher">越高越好</option><option value="lower">越低越好</option><option value="none">不分好壞</option></select>
+      <button class="b p" id="addI">新增</button>
+    </div></details>
+  </div>
+  <div class="card"><h2>標準與依據</h2>
+    <p class="mute">平台目前用的比較方式和出處。之後依文獻校正時會更新這張表。</p>
+    <div style="overflow-x:auto"><table style="min-width:560px"><thead><tr><th>項目</th><th>依據</th><th>備註</th></tr></thead><tbody>
+    ${SOURCES.map(x => `<tr><td>${esc(x.what)}</td><td>${esc(x.src)}</td><td class="mute">${esc(x.note)}</td></tr>`).join('')}</tbody></table></div></div>`;
+  renderBattery();
+  document.querySelectorAll('[data-act]').forEach(b => b.onclick = async () => {
+    const it = itemOf(b.dataset.act); await q(sb.from('test_items').update({ active: !it.active }).eq('code', it.code)); await loadAll(); renderItems();
+  });
+  $('#addI').onclick = async () => {
+    const code = $('#iCode').value.trim(), name = $('#iName').value.trim();
+    if (!/^[A-Za-z][A-Za-z0-9_]*$/.test(code) || !name) return toast('代碼需為英文開頭，名稱必填');
+    if (itemOf(code)) return toast('代碼已存在');
+    await q(sb.from('test_items').insert({ code, name, unit: $('#iUnit').value.trim() || null, category: $('#iCat').value, direction: $('#iDir').value, station: $('#iSt').value.trim() || null }));
+    await loadAll(); renderItems(); toast('已新增，請到上方專項設定勾選');
+  };
+}
+
+// 後台：歷年累積常模（不帶場次）
+async function renderCumNorm(bat){
+  if (!bat) return;
+  const cols = SCHOOLS;
+  const codes = S.bitems.filter(x => x.battery_id === bat.id && !REPORT_HIDE(x.item_code) && !['none', 'moti', 'sym', 'tw_bmi', 'custom'].includes(x.std)).map(x => x.item_code);
+  const rows = await Promise.all(codes.map(async c => { const it = itemOf(c); if (!it) return '';
+    const cells = await Promise.all(cols.map(async b => { const n = await getNorm2(c, b[0], b[1], null, bat.sport, PROV_MIN); return n ? `${fmt(+n.mean, it)} ± ${fmt(+n.sd, it)} <span class="mute">（${n.n}）</span>` : '<span class="mute">—</span>'; }));
+    return `<tr><td>${esc(it.name)} <span class="mute">${esc(it.unit || '')}</span></td>${cells.map(x => `<td>${x}</td>`).join('')}</tr>`; }));
+  $('#normBody').innerHTML = `<div style="overflow-x:auto"><table><thead><tr><th>項目</th>${cols.map(b => `<th>${b[2]}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>
+    <p class="mute">平均 ± 標準差（人數）。3 人以上才計算；含所有已發布場次${S.profile?.is_tester ? '與草稿' : ''}。</p>`;
+}
+function renderBattery(){
+  if (!S.batteries.find(b => b.id === S.selBat)) S.selBat = (S.batteries.find(b => b.name === '擊劍套組') || S.batteries[0])?.id;
+  const bat = S.batteries.find(b => b.id === S.selBat);
+  const cur = S.bitems.filter(x => x.battery_id === S.selBat), rowOf = c => cur.find(x => x.item_code === c);
+  const list = S.items.filter(i => i.active || rowOf(i.code) || S.showInactive);
+  const groups = [...STATIONS, ...new Set(list.map(i => i.station || '其他').filter(x => !STATIONS.includes(x)))]
+    .map(st => ({ st, items: list.filter(i => (i.station || '其他') === st) })).filter(g => g.items.length);
+  $('#batCard').innerHTML = unFence(`
+    <h2>專項設定</h2>
+    <p class="mute">每個專項一套設定：勾選這個專項要測哪些項目，並決定每一項「和什麼比」。建立檢測場次時選這個專項，檢測表和報告就會照這裡的設定。</p>
+    <div class="row">
+      <label>專項<select id="batSel">${S.batteries.map(b => `<option value="${b.id}" ${b.id === S.selBat ? 'selected' : ''}>${esc(b.name)}${b.sport ? '（' + esc(b.sport) + '）' : ''}</option>`).join('')}</select></label>
+      <input id="batNew" placeholder="新專項名稱（例：排球國中組）"><input id="batSport" placeholder="運動種類（例：排球）" style="width:150px">
+      <button class="b" id="batAdd">新增專項</button>
+    </div>
+    ${bat ? `
+    <div class="row" style="margin:12px 0">
+      <label style="flex-direction:row;align-items:center;gap:6px;color:var(--ink)"><input type="checkbox" id="setScore" ${bat.settings?.score ? 'checked' : ''}>報告顯示綜合分數</label>
+      <label style="flex-direction:row;align-items:center;gap:6px;color:var(--ink)"><input type="checkbox" id="showIn" ${S.showInactive ? 'checked' : ''}>顯示已停用的項目</label>
+    </div>
+    <div style="overflow-x:auto"><table class="bat"><thead><tr><th>測</th><th>雷達圖</th><th>項目</th><th>和什麼比（比較標準）</th><th>說明／出處</th></tr></thead><tbody>
+    ${groups.map(g => `<tr class="st"><td colspan="5">${esc(g.st)}</td></tr>` + g.items.map(it => { const r = rowOf(it.code);
+      const tr = TRIALS.find(t => t[0] === it.code), hide = TRIAL_CODES.includes(it.code);
+      return `<tr data-bi="${it.code}" class="${r ? '' : 'off'}" ${hide ? 'style="display:none"' : ''} ${tr ? `data-trials="${tr[1].join(',')}"` : ''}>
+        <td><input type="checkbox" data-inc ${r ? 'checked' : ''}></td>
+        <td><input type="checkbox" data-rad ${r?.on_radar ? 'checked' : ''}></td>
+        <td>${esc(it.name)} <span class="mute">${esc(it.unit || '')}</span>${tr ? ` <span class="tag">測 ${tr[1].length} 次取${tr[2] === Math.max ? '最高' : '最快'}</span>` : it.derived ? ' <span class="tag">自動計算</span>' : ''}${it.active ? '' : ' <span class="tag">停用</span>'}</td>
+        <td><select data-std>${Object.entries(STD_OPTS).map(([k, n]) => `<option value="${k}" ${(r?.std || DEFAULT_STD(it.code)) === k ? 'selected' : ''}>${n}</option>`).join('')}</select></td>
+        <td><input data-note value="${esc(r?.std_note || '')}" placeholder="例：3 次取最佳" style="width:100%"></td></tr>`; }).join('')).join('')}
+    </tbody></table></div>
+    <p class="mute">雷達圖建議 3～8 項。「本團體常模」：報告和這場一起受測、同學制（國小／國中／高中）的人比（平均 ±1 個標準差），不分低中高年級。歷年累積常模在下方，只有你看得到。</p>
+    <button class="b p" id="batSave" style="margin-top:6px">儲存專項設定</button>` : ''}`, bat?.sport);
+  $('#batSel') && ($('#batSel').onchange = e => { S.selBat = e.target.value; renderBattery(); });
+  if ($('#normDet')){ $('#normDet').ontoggle = () => { if ($('#normDet').open) renderCumNorm(bat); }; if ($('#normDet').open) renderCumNorm(bat); }
+  $('#batAdd').onclick = async () => {
+    const name = $('#batNew').value.trim(); if (!name) return toast('請輸入專項名稱');
+    const r = await q(sb.from('test_batteries').insert({ name, sport: $('#batSport').value.trim() || null, settings: {} }).select().single());
+    // 先複製目前這套的項目，再自己取消不測的（不用從零勾起）
+    const src = S.bitems.filter(x => x.battery_id === S.selBat).map(({ battery_id, id, ...x }) => ({ ...x, battery_id: r.id }));
+    if (src.length) await q(sb.from('battery_items').insert(src));
+    S.selBat = r.id; await loadAll(); renderBattery(); toast(src.length ? '已新增，項目先照上一套複製，請取消不測的再儲存' : '已新增，請勾選項目後儲存');
+  };
+  if (!bat) return;
+  $('#showIn').onchange = e => { S.showInactive = e.target.checked; renderBattery(); };
+  document.querySelectorAll('[data-bi] [data-rad]').forEach(c => c.onchange = () => { if (c.checked) c.closest('tr').querySelector('[data-inc]').checked = true; });
+  // 勾最佳值時，各次試測跟著勾（試測列不顯示，比較標準固定「只記錄」）
+  document.querySelectorAll('[data-bi] [data-inc]').forEach(c => c.onchange = () => { const tr = c.closest('tr'); tr.classList.toggle('off', !c.checked);
+    (tr.dataset.trials || '').split(',').filter(Boolean).forEach(k => { const t = document.querySelector(`[data-bi="${k}"]`); if (!t) return; t.querySelector('[data-inc]').checked = c.checked; t.querySelector('[data-std]').value = 'none'; t.classList.toggle('off', !c.checked); }); });
+  $('#batSave').onclick = async () => {
+    const recs = [...document.querySelectorAll('[data-bi]')].filter(tr => tr.querySelector('[data-inc]').checked)
+      .map((tr, i) => { const it = itemOf(tr.dataset.bi); return { battery_id: bat.id, item_code: it.code, sort_order: i + 1, on_radar: tr.querySelector('[data-rad]').checked,
+        in_score: it.direction !== 'none', std: tr.querySelector('[data-std]').value, std_note: tr.querySelector('[data-note]').value.trim() || null }; });
+    const nr = recs.filter(r => r.on_radar).length;
+    if (nr && nr < 3) return toast('雷達圖至少要 3 個項目');
+    await q(sb.from('battery_items').delete().eq('battery_id', bat.id));
+    if (recs.length) await q(sb.from('battery_items').insert(recs));
+    await q(sb.from('test_batteries').update({ settings: { ...(bat.settings || {}), score: $('#setScore').checked } }).eq('id', bat.id));
+    Object.keys(NC).forEach(k => delete NC[k]);
+    await loadAll(); renderBattery(); toast('專項設定已儲存');
+  };
+}
+
+sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_IN' && !S.user) boot(); });
+boot().catch(e => { console.error(e); $('#app').innerHTML = `<div class="center card">發生錯誤：${esc(e.message)}</div>`; });
+</script>
+</body>
+</html>
