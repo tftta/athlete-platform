@@ -1900,15 +1900,18 @@ async function renderInvites(){
   const who = id => { const p = profiles.find(x => x.id === id); return p ? esc(p.display_name || p.email) + ` <span class="mute">${esc(p.email)}</span>` : id; };
   const athName = id => S.athletes.find(a => a.id === id)?.name || '';
   const kindName = { coach: '教練', guardian: '選手', self: '選手' };
+  const isDead = c => c.used_count >= c.max_uses || new Date(c.expires_at) < new Date();
+  const dead = codes.filter(isDead), live = codes.filter(c => !isDead(c)), shown = S.showOldCodes ? codes : live;
   $('#app').innerHTML = `
   <div class="card">
     <h2>產生邀請碼</h2>
-    <p class="mute">把邀請碼傳給對方 → 對方用 Google 登入 → 輸入邀請碼就會自動綁定。邀請碼 30 天內有效；選手碼可用 2 次（選手本人和家長可以各綁一個帳號），教練碼 1 次。</p>
+    <p class="mute">把邀請碼傳給對方 → 對方用 Google 登入 → 輸入邀請碼就會自動綁定。邀請碼 30 天內有效。「可用人數」= 這組碼可以讓幾個人綁定：例如 5 位教練可以共用一組碼；選手碼建議 2（選手本人和家長各一）。</p>
     <div class="row">
       <label>類型<select id="ik"><option value="coach">教練</option><option value="guardian">選手</option></select></label>
       <label id="iOrgL">單位<select id="iOrg">${S.orgs.map(o => `<option value="${o.id}">${esc(o.name)}</option>`).join('')}</select></label>
       <label id="iSqL">負責組別<select id="iSq"></select></label>
       <label id="iAthL" style="display:none">選手<select id="iAth"></select></label>
+      <label>可用人數<select id="iUses">${[1, 2, 3, 4, 5, 6, 8, 10, 15, 20, 30].map(n => `<option value="${n}">${n} 人</option>`).join('')}</select></label>
       <button class="b p" id="mkCode">產生</button>
     </div>
     <div id="newCode" style="margin-top:12px"></div>
@@ -1921,12 +1924,14 @@ async function renderInvites(){
     <div id="allCodes" style="margin-top:12px"></div>
   </div>
   <div class="card">
-    <h2>邀請碼紀錄</h2>
-    <table><thead><tr><th>邀請碼</th><th>類型</th><th>對象</th><th>已用</th><th>到期</th></tr></thead><tbody>
-    ${codes.map(c => `<tr><td class="code">${c.code}</td><td>${kindName[c.kind]}</td>
+    <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px"><h2 style="margin:0">邀請碼紀錄 <span class="mute" style="font-weight:400">可用 ${live.length} 組</span></h2>
+      <div class="row">${dead.length ? `<button class="b sm" id="togOld">${S.showOldCodes ? '只看可用的' : `顯示已用完／過期（${dead.length}）`}</button><button class="b sm" id="clrOld">清除已用完／過期</button>` : ''}</div></div>
+    <div style="overflow-x:auto"><table><thead><tr><th>邀請碼</th><th>類型</th><th>對象</th><th>已綁定／可用人數</th><th>到期</th><th></th></tr></thead><tbody>
+    ${shown.map(c => `<tr${isDead(c) ? ' style="color:var(--mute)"' : ''}><td class="code">${c.code}</td><td>${kindName[c.kind]}</td>
       <td>${c.athlete_id ? esc(athName(c.athlete_id)) : esc(orgName(c.org_id)) + (c.squad_id ? ' · ' + esc(squadName(c.squad_id)) : '（全單位）')}</td>
-      <td>${c.used_count}/${c.max_uses}</td><td>${new Date(c.expires_at).toLocaleDateString('zh-TW')}</td></tr>`).join('') || '<tr><td colspan="5" class="mute">尚無</td></tr>'}
-    </tbody></table>
+      <td>${c.used_count} / ${c.max_uses}${c.used_count >= c.max_uses ? ' <span class="tag">已用完</span>' : new Date(c.expires_at) < new Date() ? ' <span class="tag">已過期</span>' : ''}</td><td>${new Date(c.expires_at).toLocaleDateString('zh-TW')}</td>
+      <td style="white-space:nowrap">${isDead(c) ? '' : `<button class="b sm" data-cpc="${c.code}">複製訊息</button> `}<button class="b sm" data-delc="${c.code}">刪除</button></td></tr>`).join('') || `<tr><td colspan="6" class="mute">${dead.length ? '目前沒有可用的邀請碼' : '尚無'}</td></tr>`}
+    </tbody></table></div>
   </div>
   <div class="card">
     <h2>已綁定的帳號</h2>
@@ -1943,7 +1948,7 @@ async function renderInvites(){
     $('#iSq').innerHTML = '<option value="">全單位</option>' + S.squads.filter(s => s.org_id === org).map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
     $('#iAth').innerHTML = S.athletes.filter(a => a.org_id === org).map(a => `<option value="${a.id}">${esc(a.name)}</option>`).join('');
   };
-  $('#ik').onchange = sync; $('#iOrg').onchange = sync; sync();
+  $('#ik').onchange = () => { $('#iUses').value = $('#ik').value === 'coach' ? '1' : '2'; sync(); }; $('#iOrg').onchange = sync; sync();
   const inviteMsg = (k, code, target) => `您好，這是「運動檢測平台」的${kindName[k]}邀請碼：${code}\n請到 ${location.origin + location.pathname} 用 Google 帳號登入，輸入邀請碼即可查看${k === 'coach' ? '負責選手' : ' ' + target + ' '}的檢測報告（30 天內有效${k === 'guardian' ? '，選手本人和家長可以各用一次' : ''}）。`;
   $('#mkAll').onclick = async () => {
     const org = $('#bOrg').value, bound = new Set(access.map(a => a.athlete_id));
@@ -1965,14 +1970,25 @@ async function renderInvites(){
     const k = $('#ik').value;
     if (k !== 'coach' && !$('#iAth').value) return toast('請選擇選手');
     const code = await q(sb.rpc('create_invite', k === 'coach'
-      ? { p_kind: k, p_org: $('#iOrg').value, p_squad: $('#iSq').value || null }
-      : { p_kind: k, p_athlete: $('#iAth').value, p_max_uses: k === 'guardian' ? 2 : 1 }));
+      ? { p_kind: k, p_org: $('#iOrg').value, p_squad: $('#iSq').value || null, p_max_uses: +$('#iUses').value }
+      : { p_kind: k, p_athlete: $('#iAth').value, p_max_uses: +$('#iUses').value }));
     const target = k === 'coach' ? orgName($('#iOrg').value) : athName($('#iAth').value);
     const msg = inviteMsg(k, code, target);
     $('#newCode').innerHTML = `<div class="card" style="background:var(--pri2);margin:0"><div class="code" style="font-size:24px">${code}</div>
       <textarea id="msg" style="margin-top:8px">${esc(msg)}</textarea><button class="b sm" id="cp">複製訊息</button></div>`;
     $('#cp').onclick = () => { navigator.clipboard.writeText(msg); toast('已複製，可以直接貼到 LINE'); };
+    setTimeout(renderInvites, 4000);   // 讓紀錄表出現新的碼（先留時間複製）
   };
+  // 邀請碼紀錄：預設只顯示還能用的；可刪除、可複製訊息
+  document.querySelectorAll('[data-cpc]').forEach(b => b.onclick = () => { const c = codes.find(x => x.code === b.dataset.cpc);
+    navigator.clipboard.writeText(inviteMsg(c.kind, c.code, c.athlete_id ? athName(c.athlete_id) : orgName(c.org_id))); b.textContent = '✓ 已複製'; });
+  document.querySelectorAll('[data-delc]').forEach(b => b.onclick = async () => {
+    if (!confirm(`刪除邀請碼 ${b.dataset.delc}？刪除後這組碼不能再用；已經綁定的帳號不受影響。`)) return;
+    await q(sb.from('invite_codes').delete().eq('code', b.dataset.delc)); toast('已刪除'); renderInvites(); });
+  $('#togOld') && ($('#togOld').onclick = () => { S.showOldCodes = !S.showOldCodes; renderInvites(); });
+  $('#clrOld') && ($('#clrOld').onclick = async () => {
+    if (!confirm(`清除 ${dead.length} 組已用完或過期的邀請碼？已經綁定的帳號不受影響。`)) return;
+    await q(sb.from('invite_codes').delete().in('code', dead.map(c => c.code))); toast('已清除'); renderInvites(); });
 }
 
 // ====== 分頁：專項設定（勾選測驗項目＋每項的比較標準） ======
